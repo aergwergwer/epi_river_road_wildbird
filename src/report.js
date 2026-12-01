@@ -52,7 +52,7 @@ function noteText(title, sections) {
  * bird: {radiusM, monthLabel, baseImage, boundaryImage, items, credit, allSites, countsError, total, measured}
  */
 export async function buildReport(PptxGenJS, { meta, water, bird }) {
-  if (!dataUrlOk(water.image) || !dataUrlOk(bird.baseImage) || !dataUrlOk(bird.boundaryImage)) throw new Error('지도 이미지가 준비되지 않았습니다. 다시 조회해 주세요.');
+  if (!dataUrlOk(water.image) || (bird && (!dataUrlOk(bird.baseImage) || !dataUrlOk(bird.boundaryImage)))) throw new Error('지도 이미지가 준비되지 않았습니다. 다시 조회해 주세요.');
   const pptx = new PptxGenJS();
   pptx.layout = 'LAYOUT_WIDE';
   pptx.lang = 'ko-KR';
@@ -71,6 +71,8 @@ export async function buildReport(PptxGenJS, { meta, water, bird }) {
     ['국도·지방도 — 반경 안 전체 (이름 · 기준점에서 최단거리)', water.allRoutes.map(r => `${r.kind} ${r.number}번 · ${fmtDistance(r.distance)}`)],
     ['출처', ['하천: 하천 공간정보(기후에너지환경부, 2026-09-14) · 호수·저수지: 국토지리정보원 연속수치지형도(이름이 있는 도형) · 도로: 국도·지방도 중심선', '거리는 기준점에서 GIS 도형 경계까지의 최단 직선거리이며, 면 도형 안이면 구역 안(0)입니다.']],
   ]));
+
+  if (!bird) return pptx.write({ outputType: 'arraybuffer' }); // 철새 자료에 연결하지 못한 경우: 하천·도로 1장만
 
   // 2장: 철새도래지 — 지도는 위아래 0.174인치를 비우고, 아래쪽 여백에 출처를 작게 적는다
   const s2 = pptx.addSlide();

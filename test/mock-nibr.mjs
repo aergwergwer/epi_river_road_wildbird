@@ -15,6 +15,7 @@ export function installMockUpstream() {
   globalThis.fetch = async (input, init = {}) => {
     const url = String(input?.url || input);
     const fail = globalThis.__mockFail;
+    if (fail === 'offline' && url.startsWith('https://species.nibr.go.kr')) throw new TypeError('fetch failed'); // 서버 연결 자체가 안 되는 상황
     if (fail === 'counts' && url.includes('type=visitant_features')) return new Response('boom', { status: 500 });
     if (fail === 'metadata' && url.includes('type=visitant_obsv_area')) return new Response('<html>점검 중</html>', { status: 200 });
     const json = body => new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } });

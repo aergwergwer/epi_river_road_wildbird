@@ -31,6 +31,10 @@ export async function lookup({ lat, lon, waterRadiusM, birdRadiusM, month, store
   const waters = measureWaters([...rivers, ...lakes], lat, lon, waterRadiusM);
   const routes = measureRoads(roads, lat, lon, waterRadiusM);
 
+  const base = { lat, lon, waterRadiusM, birdRadiusM, month, rivers, lakes, roads, waters, routes, generatedAt: new Date().toISOString() };
+  // 국립생물자원관 자료(조사구역·조사월)에 연결하지 못했으면 철새도래지(슬라이드 2)는 건너뛰고 하천·도로만 만든다.
+  if (!birdContext || !month) return { ...base, birdSkipped: birdContext ? '선택한 철새 조사월이 없습니다.' : '국립생물자원관 철새 자료에 연결하지 못했습니다.', sites: [], gis: [] };
+
   onStatus('철새 조사구역과 개체수를 조회하는 중…');
   const birdView = makeView({ lat, lon, radiusM: birdRadiusM, width: MAP2.width, height: MAP2.height, fill: RADIUS_FILL });
   const sites = surveySites(birdContext.boundaries, birdContext.meta.areas, lat, lon, birdView.bbox);
@@ -43,8 +47,7 @@ export async function lookup({ lat, lon, waterRadiusM, birdRadiusM, month, store
     // 개체수 조회가 실패해도 경계·거리는 보여 준다. 호출자가 경고를 띄운다.
     try { applyCounts(sites, await birdApi.counts(ids, month)); } catch (error) { countsError = error.message; }
   }
-  return { lat, lon, waterRadiusM, birdRadiusM, month, rivers, lakes, roads, waters, routes, sites, gis, countsError, boundaries: birdContext.boundaries.features,
-    boundaryInfo: boundaryInfo(birdContext.boundaries), generatedAt: new Date().toISOString() };
+  return { ...base, sites, gis, countsError, boundaries: birdContext.boundaries.features, boundaryInfo: boundaryInfo(birdContext.boundaries) };
 }
 
 export function newCanvas(size, createCanvas = () => document.createElement('canvas')) {
@@ -105,8 +108,9 @@ export async function renderSlides(data, { pointName, backgrounds, deps = {}, on
     out.water.relayout();
   }
 
-  // 슬라이드 2: 철새도래지 (지도 + 조사구역 경계 이미지를 따로 올린다)
-  {
+  // 슬라이드 2: 철새도래지 (지도 + 조사구역 경계 이미지를 따로 올린다). 철새 자료가 없으면 만들지 않는다(out.bird = null).
+  out.bird = null;
+  if (!data.birdSkipped) {
     const view = makeView({ lat: data.lat, lon: data.lon, radiusM: data.birdRadiusM, width: MAP2.width, height: MAP2.height, fill: RADIUS_FILL });
     const base = deps.canvas2 || newCanvas(MAP2), baseCtx = base.getContext('2d');
     onStatus('철새도래지 배경지도를 그리는 중…');

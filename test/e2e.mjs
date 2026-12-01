@@ -71,6 +71,8 @@ async function until(cdp, expression, label, timeoutMs = 120000) {
 }
 
 const scenarios = [
+  // 국립생물자원관 연결 실패: 철새(슬라이드 2) 없이 하천·도로(슬라이드 1)만 만든다. 워커의 메타 캐시가 차기 전에 맨 먼저 돈다.
+  { name: 'nibr-offline', lat: 35.0161, lon: 126.7108, pointName: '철새 연결 실패', waterBg: 'osm', birdBg: 'osm', key: '', waterRadius: 5000, birdRadius: 20000, fail: 'offline', birdDown: true },
   // 기본 설정: 하천·도로는 브이월드 위성, 철새도래지는 브이월드 일반지도
   { name: 'seoul-satellite', lat: 37.5665, lon: 126.978, pointName: '서울시청', waterBg: 'Satellite', birdBg: 'Base', key: 'TESTKEY', waterRadius: 5000, birdRadius: 20000 },
   { name: 'naju-gis', gis: true, lat: 35.0161, lon: 126.7108, pointName: '나주 육용오리(11.26)', waterBg: 'Satellite', birdBg: 'Base', key: 'TESTKEY', waterRadius: 5000, birdRadius: 50000 },
@@ -134,6 +136,19 @@ try {
       water:${rows('waterTable')}, road:${rows('roadTable')}, bird:${rows('birdTable')},
       waterChecks:${checks('waterTable')}, roadChecks:${checks('roadTable')}, birdChecks:${checks('birdTable')},
       caption:document.querySelector('#birdTable caption').textContent})`);
+    if (s.birdDown) {
+      const st = await cdp.evaluate(`({birdHidden:document.getElementById('birdArticle').hidden, off:document.getElementById('birdOff').textContent, results:!document.getElementById('results').hidden, month:document.getElementById('month').value})`);
+      if (!view.statusClass.includes('warn') || !/슬라이드 1\)만/.test(view.status) || !st.birdHidden || !st.results || !view.water.length) throw new Error('철새 연결 실패 시 하천·도로만 만들어야 합니다: ' + JSON.stringify({ status: view.status, ...st }));
+      await cdp.evaluate(`document.getElementById('save').click()`);
+      await until(cdp, `document.getElementById('saveStatus').textContent.includes('만들었습니다') || document.getElementById('saveStatus').textContent.includes('실패했습니다')`, '1장 PPTX 저장');
+      const saveStatus = await cdp.evaluate(`document.getElementById('saveStatus').textContent`);
+      if (!/슬라이드 1장/.test(saveStatus)) throw new Error('1장 저장이어야 합니다: ' + saveStatus);
+      const base64 = await cdp.evaluate(`new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result.split(',')[1]);f.readAsDataURL(window.__blobs[window.__blobs.length-1])})`);
+      fs.writeFileSync(path.join(outDir, s.name + '.pptx'), Buffer.from(base64, 'base64'));
+      report.scenarios.push({ ...s, ms: Date.now() - t0, ...view, ...st, saveStatus });
+      console.log(`${s.name}: [${view.statusClass.trim()}] ${view.status} · ${saveStatus}`);
+      continue;
+    }
     if (s.expectError) {
       if (!view.statusClass.includes('error') || !/인증키/.test(view.status)) throw new Error('키가 없을 때 안내 오류가 나와야 합니다: ' + view.status);
       report.scenarios.push({ ...s, ms: Date.now() - t0, ...view });

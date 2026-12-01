@@ -54,7 +54,7 @@ function setBusy(value) {
 }
 
 function refreshControls() {
-  $('run').disabled = busy || gisInput.reading || !store || !birdContext || !$('month').value;
+  $('run').disabled = busy || gisInput.reading || !store; // 철새 자료가 없어도 하천·도로(슬라이드 1)는 만들 수 있다
   $('save').disabled = busy || !last;
   $('addrPrev').disabled = busy || address.page <= 1;
   $('addrNext').disabled = busy || address.page >= address.pages;
@@ -75,25 +75,33 @@ async function init() {
   $('birdBackground').value = 'Base'; // 철새도래지: 일반지도
   const [manifest, bird] = await Promise.allSettled([
     fetch('assets/tiles/manifest.json').then(r => { if (!r.ok) throw new Error('assets/tiles/manifest.json'); return r.json(); }),
-    Promise.all([birdApi.metadata(), birdApi.boundaries()]),
+    connectBird(),
   ]);
-  const problems = [];
   if (manifest.status === 'fulfilled') store = new TileStore(manifest.value, fetchTile);
-  else problems.push('하천·도로 내장 데이터 목록을 읽지 못했습니다(' + manifest.reason.message + ').');
-  if (bird.status === 'fulfilled') {
-    const [meta, boundaries] = bird.value;
+  if (manifest.status !== 'fulfilled') setStatus('하천·도로 내장 데이터 목록을 읽지 못했습니다(' + manifest.reason.message + '). 새로고침 후 다시 시도해 주세요.', 'error');
+  else if (bird.status !== 'fulfilled') setStatus(birdOffText(bird.reason.message), 'warn');
+  else if (!$('month').value) setStatus('선택할 수 있는 철새 조사월이 없어 하천·도로(슬라이드 1)만 만듭니다. 위치를 입력하고 조회하세요.', 'warn');
+  else setStatus('위치를 입력하고 조회하세요.');
+  refreshControls();
+}
+
+const birdOffText = reason => `국립생물자원관 철새 자료에 연결하지 못했습니다(${reason}). 하천·도로(슬라이드 1)만 만들 수 있습니다. 조회할 때 철새 자료 연결을 한 번 더 시도합니다.`;
+
+/** 국립생물자원관 조사월·조사구역 연결. 실패하면 birdContext는 null로 두고(하천·도로만 진행) 오류를 던진다. */
+async function connectBird() {
+  try {
+    const [meta, boundaries] = await Promise.all([birdApi.metadata(), birdApi.boundaries()]);
     birdContext = { meta, boundaries };
     const nowMonth = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' }).slice(0, 7).replace('-', '');
     const months = meta.dates.filter(d => d <= nowMonth);
-    $('month').replaceChildren(...months.map(d => new Option(monthText(d), d)));
-    if (!months.length) problems.push('선택할 수 있는 철새 조사월이 없습니다.');
-  } else {
-    $('month').replaceChildren(new Option('자료 없음', ''));
-    problems.push('국립생물자원관 철새 자료에 연결하지 못했습니다(' + bird.reason.message + ').');
+    const keep = $('month').value;
+    $('month').replaceChildren(...(months.length ? months.map(d => new Option(monthText(d), d)) : [new Option('자료 없음', '')]));
+    if (months.includes(keep)) $('month').value = keep;
+  } catch (error) {
+    birdContext = null;
+    $('month').replaceChildren(new Option('자료 없음(연결 실패)', ''));
+    throw error;
   }
-  if (problems.length) setStatus(problems.join(' ') + ' 새로고침 후 다시 시도해 주세요.', 'error');
-  else setStatus('위치를 입력하고 조회하세요.');
-  refreshControls();
 }
 
 // ---- 주소 검색 ----
@@ -213,7 +221,7 @@ function fillTable(table, rows, checked, onChange) {
 
 function showPreviews() {
   const { rendered } = last;
-  for (const [id, source] of [['preview1', rendered.water.preview], ['preview2', rendered.bird.preview]]) {
+  for (const [id, source] of [['preview1', rendered.water.preview], ...(rendered.bird ? [['preview2', rendered.bird.preview]] : [])]) {
     const canvas = $(id);
     canvas.width = source.width;
     canvas.height = source.height;
@@ -240,6 +248,10 @@ function buildTables() {
     note: r.grade === '호수·저수지' && r.area ? `면적 ${Math.round(r.area).toLocaleString('ko-KR')}㎡` : '',
   })), selected.waters, on => { selected.waters = on; redrawWater(); });
   fillTable($('roadTable'), w.roads.map(r => ({ item: r, name: r.name, kind: r.kind, distance: fmtDistance(r.distance) })), selected.routes, on => { selected.routes = on; redrawWater(); });
+  $('birdArticle').hidden = !b;
+  $('birdOff').hidden = !!b;
+  $('birdOff').textContent = b ? '' : `슬라이드 2(철새도래지)는 만들지 않았습니다: ${last.data.birdSkipped} 국립생물자원관 연결이 돌아오면 다시 조회해 주세요.`;
+  if (!b) { waterNotice(); return; }
   let selectedSites = new Set(b.labeled), selectedGis = new Set(b.labeledGis);
   const redrawBird = () => { b.relayout(selectedSites, selectedGis); birdCaption(); showPreviews(); };
   fillTable($('birdTable'), b.sites.map(s => ({
@@ -278,6 +290,11 @@ async function run() {
   $('results').hidden = true;
   last = null;
   try {
+    let birdError = '';
+    if (!birdContext) { // 시작할 때 실패했으면 조회 때 한 번 더 연결해 본다
+      setStatus('국립생물자원관 철새 자료에 다시 연결하는 중…');
+      try { await connectBird(); } catch (error) { birdError = error.message; }
+    }
     const month = $('month').value;
     const data = await lookup({
       ...place, waterRadiusM: Number($('waterRadius').value), birdRadiusM: Number($('birdRadius').value), month,
@@ -293,6 +310,10 @@ async function run() {
     showPreviews();
     buildTables();
     $('results').hidden = false;
+    if (data.birdSkipped) {
+      setStatus(`하천·호수 ${data.waters.length}건, 국도·지방도 ${data.routes.length}개 노선을 찾았습니다. ${data.birdSkipped.replace(/\.$/, '')}${birdError ? `(${birdError})` : ''}. 철새도래지(슬라이드 2)는 만들지 않고 하천·도로(슬라이드 1)만 저장합니다.`, 'warn');
+      return;
+    }
     const notes = [`하천·호수 ${data.waters.length}건, 국도·지방도 ${data.routes.length}개 노선, 철새 조사구역 ${data.sites.length}곳${gisInput.points.length ? `, GIS 지점 ${data.gis.length}곳(지도 범위)` : ''}을 찾았습니다.`];
     if (data.countsError) notes.push('철새 개체수를 가져오지 못해 "자료 없음"으로 표시했습니다: ' + data.countsError);
     setStatus(notes.join(' '), data.countsError ? 'warn' : '');
@@ -320,7 +341,7 @@ async function save() {
     link.download = name;
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
-    $('saveStatus').textContent = `${name} 파일을 만들었습니다(슬라이드 2장).`;
+    $('saveStatus').textContent = `${name} 파일을 만들었습니다(슬라이드 ${rendered.bird ? '2장' : '1장: 하천·도로만, 철새 자료 연결 실패'}).`;
   } catch (error) {
     $('saveStatus').textContent = 'PPTX 생성에 실패했습니다. ' + error.message;
   } finally {
