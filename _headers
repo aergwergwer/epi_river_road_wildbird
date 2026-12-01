@@ -5,3 +5,12 @@
   Content-Security-Policy: object-src 'none'; base-uri 'self'; frame-ancestors 'none'
 /assets/tiles/*
   Cache-Control: public, max-age=86400
+# 앱 코드는 매번 서버에 새 버전이 있는지 확인한다(배포 직후 브라우저 캐시의 옛 파일과 새 파일이 섞여 오류 나는 것 방지).
+/
+  Cache-Control: no-cache
+/index.html
+  Cache-Control: no-cache
+/src/*
+  Cache-Control: no-cache
+/vendor/*
+  Cache-Control: no-cache
