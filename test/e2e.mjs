@@ -71,7 +71,7 @@ async function until(cdp, expression, label, timeoutMs = 120000) {
 }
 
 const scenarios = [
-  // 국립생물자원관 연결 실패: 철새(슬라이드 2) 없이 하천·도로(슬라이드 1)만 만든다. 워커의 메타 캐시가 차기 전에 맨 먼저 돈다.
+  // 국립생물자원관 연결 실패: 슬라이드 2는 저장된 경계로 개체수 없이 만든다. 워커의 메타 캐시가 차기 전에 맨 먼저 돈다.
   { name: 'nibr-offline', lat: 35.0161, lon: 126.7108, pointName: '철새 연결 실패', waterBg: 'osm', birdBg: 'osm', key: '', waterRadius: 5000, birdRadius: 20000, fail: 'offline', birdDown: true },
   // 기본 설정: 하천·도로는 브이월드 위성, 철새도래지는 브이월드 일반지도
   { name: 'seoul-satellite', lat: 37.5665, lon: 126.978, pointName: '서울시청', waterBg: 'Satellite', birdBg: 'Base', key: 'TESTKEY', waterRadius: 5000, birdRadius: 20000 },
@@ -137,16 +137,18 @@ try {
       waterChecks:${checks('waterTable')}, roadChecks:${checks('roadTable')}, birdChecks:${checks('birdTable')},
       caption:document.querySelector('#birdTable caption').textContent})`);
     if (s.birdDown) {
-      const st = await cdp.evaluate(`({birdHidden:document.getElementById('birdArticle').hidden, off:document.getElementById('birdOff').textContent, results:!document.getElementById('results').hidden, month:document.getElementById('month').value})`);
-      if (!view.statusClass.includes('warn') || !/슬라이드 1\)만/.test(view.status) || !st.birdHidden || !st.results || !view.water.length) throw new Error('철새 연결 실패 시 하천·도로만 만들어야 합니다: ' + JSON.stringify({ status: view.status, ...st }));
+      // 국립생물자원관 연결 실패: 슬라이드 2를 저장된 경계로 만들고 개체수는 비운다(2장 PPTX).
+      const st = await cdp.evaluate(`({birdHidden:document.getElementById('birdArticle').hidden, caption:document.querySelector('#birdTable caption').textContent, notes:[...document.querySelectorAll('#birdTable tbody tr')].map(r=>r.cells[5]?.innerText||''), boundary:document.getElementById('boundaryNote').textContent})`);
+      if (!view.statusClass.includes('warn') || !/개체수는 비워/.test(view.status) || st.birdHidden || !view.bird.length || !/개체수 미확인/.test(st.caption) || !st.notes.every(n => /개체수 미확인/.test(n)) || !/저장본/.test(st.boundary)) throw new Error('연결 실패 시 슬라이드 2를 개체수 없이 만들어야 합니다: ' + JSON.stringify({ status: view.status, ...st, notes: st.notes.slice(0, 3) }));
       await cdp.evaluate(`document.getElementById('save').click()`);
-      await until(cdp, `document.getElementById('saveStatus').textContent.includes('만들었습니다') || document.getElementById('saveStatus').textContent.includes('실패했습니다')`, '1장 PPTX 저장');
+      await until(cdp, `document.getElementById('saveStatus').textContent.includes('만들었습니다') || document.getElementById('saveStatus').textContent.includes('실패했습니다')`, '연결 실패 PPTX 저장');
       const saveStatus = await cdp.evaluate(`document.getElementById('saveStatus').textContent`);
-      if (!/슬라이드 1장/.test(saveStatus)) throw new Error('1장 저장이어야 합니다: ' + saveStatus);
+      if (!/슬라이드 2장/.test(saveStatus)) throw new Error('2장 저장이어야 합니다: ' + saveStatus);
       const base64 = await cdp.evaluate(`new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result.split(',')[1]);f.readAsDataURL(window.__blobs[window.__blobs.length-1])})`);
       fs.writeFileSync(path.join(outDir, s.name + '.pptx'), Buffer.from(base64, 'base64'));
+      for (const id of ['preview2']) fs.writeFileSync(path.join(outDir, `${s.name}-${id}.png`), Buffer.from(await cdp.evaluate(`document.getElementById('${id}').toDataURL('image/png').split(',')[1]`), 'base64'));
       report.scenarios.push({ ...s, ms: Date.now() - t0, ...view, ...st, saveStatus });
-      console.log(`${s.name}: [${view.statusClass.trim()}] ${view.status} · ${saveStatus}`);
+      console.log(`${s.name}: [${view.statusClass.trim()}] ${view.status.slice(0, 90)} · ${saveStatus} · 구역 ${view.bird.length}곳`);
       continue;
     }
     if (s.expectError) {

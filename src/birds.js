@@ -91,7 +91,13 @@ export function createBirdApi(fetchImpl = globalThis.fetch.bind(globalThis)) {
   };
   return {
     metadata: () => json('/api/metadata'),
-    boundaries: () => json('/api/boundaries'),
+    // 경계: 서버(/api/boundaries)가 안 되면 웹앱과 함께 배포된 저장본 파일을 직접 읽는다.
+    async boundaries() {
+      try { return await json('/api/boundaries'); } catch (error) {
+        const body = await json('/data/nibr-boundaries.json').catch(() => { throw error; });
+        return { ...body, snapshot: true };
+      }
+    },
     async counts(ids, month) {
       const features = [];
       for (let i = 0; i < ids.length; i += 100) {

@@ -149,7 +149,7 @@ export function layoutWaterSlide(view, { waters, routes, pointName, credit, maxR
 export const GIS_DEFAULT_COLOR = 'E8590C';
 /** 배경색 위에 읽히는 글자색(검정/흰색). */
 export const readableOn = hex => ((parseInt(hex.slice(0, 2), 16) * 299 + parseInt(hex.slice(2, 4), 16) * 587 + parseInt(hex.slice(4, 6), 16) * 114) / 1000 > 150 ? '000000' : 'FFFFFF');
-export const siteText = site => site.label || `${site.name} ${site.count === null ? '자료 없음' : site.count.toLocaleString('ko-KR') + '수'}`;
+export const siteText = site => site.label || (site.countUnknown ? site.name : `${site.name} ${site.count === null ? '자료 없음' : site.count.toLocaleString('ko-KR') + '수'}`); // 연결 실패(개체수 미확인)면 이름만
 
 /**
  * 2장 배치: 도래지 이름·개체수(회색 칸, 파란 글씨)와 구역 경계까지의 거리(하늘색 칸).

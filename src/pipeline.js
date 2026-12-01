@@ -33,7 +33,8 @@ export async function lookup({ lat, lon, waterRadiusM, birdRadiusM, month, store
 
   const base = { lat, lon, waterRadiusM, birdRadiusM, month, rivers, lakes, roads, waters, routes, generatedAt: new Date().toISOString() };
   // 국립생물자원관 자료(조사구역·조사월)에 연결하지 못했으면 철새도래지(슬라이드 2)는 건너뛰고 하천·도로만 만든다.
-  if (!birdContext || !month) return { ...base, birdSkipped: birdContext ? '선택한 철새 조사월이 없습니다.' : '국립생물자원관 철새 자료에 연결하지 못했습니다.', sites: [], gis: [] };
+  const offline = birdContext?.offline || ''; // 조사월·조사지역 목록 없이 저장된 경계만 있는 상태
+  if (!birdContext || (!month && !offline)) return { ...base, birdSkipped: birdContext ? '선택한 철새 조사월이 없습니다.' : '국립생물자원관 철새 자료에 연결하지 못했습니다.', sites: [], gis: [] };
 
   onStatus('철새 조사구역과 개체수를 조회하는 중…');
   const birdView = makeView({ lat, lon, radiusM: birdRadiusM, width: MAP2.width, height: MAP2.height, fill: RADIUS_FILL });
@@ -43,11 +44,12 @@ export async function lookup({ lat, lon, waterRadiusM, birdRadiusM, month, store
   for (const site of sites) site.gis = gisPoints.length ? gisInside(site.geometry, gisPoints) : [];
   const ids = sites.filter(s => s.nibrId).map(s => s.nibrId);
   let countsError = null;
-  if (ids.length) {
+  if (offline) for (const site of sites) Object.assign(site, { count: null, countUnknown: true, reason: '국립생물자원관 연결 실패(개체수 미확인)' });
+  else if (ids.length) {
     // 개체수 조회가 실패해도 경계·거리는 보여 준다. 호출자가 경고를 띄운다.
     try { applyCounts(sites, await birdApi.counts(ids, month)); } catch (error) { countsError = error.message; }
   }
-  return { ...base, sites, gis, countsError, boundaries: birdContext.boundaries.features, boundaryInfo: boundaryInfo(birdContext.boundaries) };
+  return { ...base, birdOffline: offline, sites, gis, countsError, boundaries: birdContext.boundaries.features, boundaryInfo: boundaryInfo(birdContext.boundaries) };
 }
 
 export function newCanvas(size, createCanvas = () => document.createElement('canvas')) {
@@ -118,7 +120,7 @@ export async function renderSlides(data, { pointName, backgrounds, deps = {}, on
     const boundary = deps.canvas3 || newCanvas(MAP2);
     const preview = deps.preview2 || newCanvas(MAP2);
     out.bird = {
-      radiusM: data.birdRadiusM, monthLabel: monthText(data.month), sites: data.sites, credit, preview, gis: data.gis, allGis: data.gis, boundaryInfo: data.boundaryInfo, generatedAt: data.generatedAt,
+      radiusM: data.birdRadiusM, monthLabel: data.birdOffline ? '미확인' : monthText(data.month), birdOffline: data.birdOffline, sites: data.sites, credit, preview, gis: data.gis, allGis: data.gis, boundaryInfo: data.boundaryInfo, generatedAt: data.generatedAt,
       baseImage: encode(base, backgrounds.bird.mode), countsError: data.countsError, allSites: data.sites,
     };
     // chosen: 지도에 올릴 조사구역 Set. 없으면 지도 범위의 전부.

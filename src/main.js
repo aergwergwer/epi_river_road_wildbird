@@ -80,6 +80,7 @@ async function init() {
   if (manifest.status === 'fulfilled') store = new TileStore(manifest.value, fetchTile);
   if (manifest.status !== 'fulfilled') setStatus('하천·도로 내장 데이터 목록을 읽지 못했습니다(' + manifest.reason.message + '). 새로고침 후 다시 시도해 주세요.', 'error');
   else if (bird.status !== 'fulfilled') setStatus(birdOffText(bird.reason.message), 'warn');
+  else if (birdContext?.offline) setStatus(`국립생물자원관 철새 자료에 연결하지 못했습니다(${birdContext.offline}). 철새도래지(슬라이드 2)는 저장된 조사구역 경계로 만들고 개체수는 비워 둡니다. 조회할 때 연결을 한 번 더 시도합니다.`, 'warn');
   else if (!$('month').value) setStatus('선택할 수 있는 철새 조사월이 없어 하천·도로(슬라이드 1)만 만듭니다. 위치를 입력하고 조회하세요.', 'warn');
   else setStatus('위치를 입력하고 조회하세요.');
   refreshControls();
@@ -87,10 +88,22 @@ async function init() {
 
 const birdOffText = reason => `국립생물자원관 철새 자료에 연결하지 못했습니다(${reason}). 하천·도로(슬라이드 1)만 만들 수 있습니다. 조회할 때 철새 자료 연결을 한 번 더 시도합니다.`;
 
-/** 국립생물자원관 조사월·조사구역 연결. 실패하면 birdContext는 null로 두고(하천·도로만 진행) 오류를 던진다. */
+/**
+ * 국립생물자원관 조사월·조사구역 연결.
+ * 조사월 목록(metadata)을 못 받아도 경계(저장본 포함)가 있으면 birdContext.offline에 사유를 적고 슬라이드 2를 개체수 없이 만든다.
+ * 경계까지 없으면 birdContext는 null(하천·도로만)로 두고 오류를 던진다.
+ */
 async function connectBird() {
+  const [metaResult, boundaryResult] = await Promise.allSettled([birdApi.metadata(), birdApi.boundaries()]);
+  if (boundaryResult.status === 'fulfilled' && metaResult.status !== 'fulfilled') {
+    birdContext = { meta: { areas: [], dates: [] }, boundaries: boundaryResult.value, offline: metaResult.reason.message };
+    $('month').replaceChildren(new Option('조사월 미확인(연결 실패)', ''));
+    return;
+  }
   try {
-    const [meta, boundaries] = await Promise.all([birdApi.metadata(), birdApi.boundaries()]);
+    if (metaResult.status !== 'fulfilled') throw metaResult.reason;
+    if (boundaryResult.status !== 'fulfilled') throw boundaryResult.reason;
+    const meta = metaResult.value, boundaries = boundaryResult.value;
     birdContext = { meta, boundaries };
     const nowMonth = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' }).slice(0, 7).replace('-', '');
     const months = meta.dates.filter(d => d <= nowMonth);
@@ -231,7 +244,7 @@ function showPreviews() {
 
 function birdCaption() {
   const b = last.rendered.bird;
-  $('birdTable').querySelector('caption').firstChild.textContent = (b.countsError ? `철새도래지 · ${b.monthLabel} · 개체수 조회 실패 ` : `철새도래지 · ${b.monthLabel} · 표시 구역 합계 ${b.total.toLocaleString('ko-KR')}개체 `);
+  $('birdTable').querySelector('caption').firstChild.textContent = (b.birdOffline ? '철새도래지 · 국립생물자원관 연결 실패 · 개체수 미확인(저장된 경계) ' : b.countsError ? `철새도래지 · ${b.monthLabel} · 개체수 조회 실패 ` : `철새도래지 · ${b.monthLabel} · 표시 구역 합계 ${b.total.toLocaleString('ko-KR')}개체 `);
 }
 
 function buildTables() {
@@ -256,7 +269,7 @@ function buildTables() {
   const redrawBird = () => { b.relayout(selectedSites, selectedGis); birdCaption(); showPreviews(); };
   fillTable($('birdTable'), b.sites.map(s => ({
     item: s, name: s.name, kind: '철새도래지', distance: fmtDistance(s.distance),
-    note: s.count === null ? `개체수 ${fmtCount(s.count)}` : `개체수 ${s.count.toLocaleString('ko-KR')}`,
+    note: s.countUnknown ? '개체수 미확인(연결 실패)' : s.count === null ? `개체수 ${fmtCount(s.count)}` : `개체수 ${s.count.toLocaleString('ko-KR')}`,
     extra: s.gis.map(g => `${g.kind} ${g.count}건`).join(', '),
   })), selectedSites, on => { selectedSites = on; redrawBird(); });
   $('gisTable').hidden = !gisInput.points.length;
@@ -269,7 +282,7 @@ function buildTables() {
   const boundary = boundaryLabel(b.boundaryInfo);
   $('boundaryNote').hidden = false;
   $('boundaryNote').className = 'note' + (boundary.warn ? ' warn' : '');
-  $('boundaryNote').textContent = `조사구역 경계: ${boundary.short.replace(/^경계 /, '')} · 개체수 조사월 ${b.monthLabel}(경계 수집일과 다른 정보입니다)`;
+  $('boundaryNote').textContent = `조사구역 경계: ${boundary.short.replace(/^경계 /, '')}${b.birdOffline ? ' · 국립생물자원관 연결 실패로 조사월·개체수 없음' : ` · 개체수 조사월 ${b.monthLabel}(경계 수집일과 다른 정보입니다)`}`;
 }
 
 async function run() {
@@ -291,7 +304,7 @@ async function run() {
   last = null;
   try {
     let birdError = '';
-    if (!birdContext) { // 시작할 때 실패했으면 조회 때 한 번 더 연결해 본다
+    if (!birdContext || birdContext.offline) { // 시작할 때 실패했으면 조회 때 한 번 더 연결해 본다
       setStatus('국립생물자원관 철새 자료에 다시 연결하는 중…');
       try { await connectBird(); } catch (error) { birdError = error.message; }
     }
@@ -315,8 +328,9 @@ async function run() {
       return;
     }
     const notes = [`하천·호수 ${data.waters.length}건, 국도·지방도 ${data.routes.length}개 노선, 철새 조사구역 ${data.sites.length}곳${gisInput.points.length ? `, GIS 지점 ${data.gis.length}곳(지도 범위)` : ''}을 찾았습니다.`];
+    if (data.birdOffline) notes.push(`국립생물자원관에 연결하지 못해(${data.birdOffline}) 철새도래지는 저장된 조사구역 경계로 만들고 개체수는 비워 두었습니다.`);
     if (data.countsError) notes.push('철새 개체수를 가져오지 못해 "자료 없음"으로 표시했습니다: ' + data.countsError);
-    setStatus(notes.join(' '), data.countsError ? 'warn' : '');
+    setStatus(notes.join(' '), data.countsError || data.birdOffline ? 'warn' : '');
   } catch (error) {
     last = null;
     setStatus('조회에 실패했습니다. ' + error.message, 'error');
