@@ -181,7 +181,7 @@ try {
     }
     if (s.gis) {
       const gisView = await cdp.evaluate(`({hidden:document.getElementById('gisTable').hidden, rows:[...document.querySelectorAll('#gisTable tbody tr')].map(r=>r.innerText.replace(/\\s+/g,' ')), extras:[...document.querySelectorAll('#birdTable tbody tr')].map(r=>r.cells[6]?.innerText||'').filter(Boolean)})`);
-      if (gisView.hidden || gisView.rows.length !== 4) throw new Error('GIS 표가 4행이어야 합니다: ' + JSON.stringify(gisView));
+      if (gisView.hidden || gisView.rows.length !== 5) throw new Error('GIS 표가 5행(엑셀 한 줄 = 한 행)이어야 합니다: ' + JSON.stringify(gisView));
       if (!gisView.extras.some(t => /25\/26 1건/.test(t))) throw new Error('권역 내 GIS 구분이 표에 나와야 합니다: ' + JSON.stringify(gisView.extras));
       view.gisView = gisView;
       const before = await cdp.evaluate(`document.getElementById('preview2').toDataURL('image/png').length`);

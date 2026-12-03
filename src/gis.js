@@ -218,37 +218,30 @@ export function haversine(lat1, lon1, lat2, lon2) {
 }
 
 /**
- * 지도 범위(box) 안의 지점을 같은 제목끼리 1km 안에서 하나로 묶는다(같은 농장·하천의 반복 발생을 칸 하나로).
- * 묶음마다 구분 목록(등장 순)과 건수, 날짜 범위를 갖고, distance는 기준점(lat, lon)까지의 거리다.
+ * GIS 엑셀 지점 → 지도 칸 목록. 엑셀 한 줄 = 칸 하나(묶지 않는다).
+ * 지도 범위(box) 밖은 뺀다. 거리는 기준점(lat, lon)에서 그 지점까지.
+ * 정렬은 거리 → 이름 → 날짜 → 구분 → 좌표 → 색 순으로, 엑셀의 줄 순서와 무관하게 항상 같은 결과를 낸다.
  */
-/** 색이 지정된 기록 중 가장 최근(날짜 정렬값) 것의 색. 날짜 미확인 기록은 어떤 날짜 기록보다 오래된 것으로 보고, 같은 날짜면 뒤에 나온 행이 이긴다. 모두 날짜 미확인이면 마지막 행. */
-function latestColor(points) {
-  const key = p => (p.dateKey === null || p.dateKey === undefined ? -Infinity : p.dateKey);
-  let best = null;
-  for (const p of points) if (p.color && (!best || key(p) >= key(best))) best = p;
-  return best?.color || '';
-}
-
-export function groupGis(points, lat, lon, box) {
-  const groups = [];
-  for (const p of points) {
-    if (p.lon < box[0] || p.lon > box[2] || p.lat < box[1] || p.lat > box[3]) continue;
-    const group = groups.find(g => g.title === p.title && haversine(g.lat, g.lon, p.lat, p.lon) < 1000);
-    if (group) group.points.push(p); else groups.push({ title: p.title, lat: p.lat, lon: p.lon, points: [p] });
-  }
-  return groups.map(g => {
-    const kinds = [...new Set(g.points.map(p => p.kind))];
-    const dated = g.points.filter(p => p.dateKey !== null && p.dateKey !== undefined).sort((a, b) => a.dateKey - b.dateKey);
-    const dates = dated.map(p => p.date);
-    const name = g.title || '이름 없음';
-    return {
-      kind: 'gis', color: latestColor(g.points), // 묶음 칸은 색이 지정된 기록 중 가장 최근 건의 색
-      name, title: g.title, lat: g.lat, lon: g.lon, point: [g.lon, g.lat], points: g.points, kinds, count: g.points.length,
-      distance: haversine(lat, lon, g.lat, g.lon),
-      label: `${name} ${kinds.join('·')}${g.points.length > 1 ? ` (${g.points.length}건)` : ''}`,
-      dates: dates.length ? (dates[0] === dates.at(-1) ? dates[0] : `${dates[0]} ~ ${dates.at(-1)}`) : '',
-    };
-  }).sort((a, b) => a.distance - b.distance || a.name.localeCompare(b.name, 'ko'));
+export function gisEntries(points, lat, lon, box) {
+  const key = p => [p.dateKey ?? -Infinity, p.kind || '', p.lat, p.lon, p.color || ''];
+  return points
+    .filter(p => !(p.lon < box[0] || p.lon > box[2] || p.lat < box[1] || p.lat > box[3]))
+    .map(p => {
+      const name = p.title || '이름 없음';
+      return {
+        kind: 'gis', color: p.color, name, title: p.title, lat: p.lat, lon: p.lon, point: [p.lon, p.lat], points: [p],
+        kinds: p.kind ? [p.kind] : [], count: 1, distance: haversine(lat, lon, p.lat, p.lon),
+        label: `${name}${p.kind ? ' ' + p.kind : ''}`, dates: p.date || '',
+      };
+    })
+    .sort((a, b) => {
+      if (a.distance !== b.distance) return a.distance - b.distance;
+      const byName = a.name.localeCompare(b.name, 'ko');
+      if (byName) return byName;
+      const ka = key(a.points[0]), kb = key(b.points[0]);
+      for (let i = 0; i < ka.length; i++) if (ka[i] !== kb[i]) return ka[i] < kb[i] ? -1 : 1;
+      return 0;
+    });
 }
 
 function inRing(ring, x, y) {

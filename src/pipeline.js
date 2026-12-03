@@ -3,7 +3,7 @@ import { inKorea } from './geo.js';
 import { makeView } from './view.js';
 import { measureWaters, measureRoads } from './analysis.js';
 import { surveySites, applyCounts, monthText } from './birds.js';
-import { groupGis, gisInside } from './gis.js';
+import { gisEntries, gisInside } from './gis.js';
 import { drawBackground } from './basemap.js';
 import { MAP1, MAP2, RADIUS_FILL, layoutWaterSlide, layoutBirdSlide, drawItems } from './layout.js';
 import { FONT, drawWaterRoadScene, drawBirdScene, drawGisDots } from './render.js';
@@ -40,7 +40,7 @@ export async function lookup({ lat, lon, waterRadiusM, birdRadiusM, month, store
   const birdView = makeView({ lat, lon, radiusM: birdRadiusM, width: MAP2.width, height: MAP2.height, fill: RADIUS_FILL });
   const sites = surveySites(birdContext.boundaries, birdContext.meta.areas, lat, lon, birdView.bbox);
   // GIS 엑셀: 지도 범위의 지점은 묶어서 칸으로, 철새 권역(조사구역) 안의 지점은 구분별로 센다.
-  const gis = groupGis(gisPoints, lat, lon, birdView.bbox);
+  const gis = gisEntries(gisPoints, lat, lon, birdView.bbox);
   for (const site of sites) site.gis = gisPoints.length ? gisInside(site.geometry, gisPoints) : [];
   const ids = sites.filter(s => s.nibrId).map(s => s.nibrId);
   let countsError = null;

@@ -238,7 +238,7 @@ test('배경 타일: 타일 수가 한도를 넘지 않고 URL이 맞다', () =>
 });
 
 // ---- GIS 엑셀 ----
-import { readXlsx, parseGis, groupGis, gisInside, pointInGeometry } from '../src/gis.js';
+import { readXlsx, parseGis, gisEntries, gisInside, pointInGeometry } from '../src/gis.js';
 
 const gisFile = new URL('./fixtures/gis-sample.xlsx', import.meta.url);
 
@@ -253,19 +253,25 @@ test('GIS 엑셀: 첫 시트를 읽고 좌표 없는 행은 건너뛴다', async
   await assert.rejects(readXlsx(Buffer.from('not a zip file at all, just text')), /엑셀/);
 });
 
-test('GIS 묶기: 같은 제목이 1km 안이면 한 칸, 지도 범위 밖은 제외, 거리는 기준점부터', async () => {
+test('GIS 칸 목록: 엑셀 한 줄 = 칸 하나(묶지 않음), 지도 범위 밖은 제외, 거리는 기준점부터', async () => {
   const { points } = parseGis(await readXlsx(fs.readFileSync(gisFile)));
   const box = makeView({ lat: 35.0161, lon: 126.7108, radiusM: 50000, width: MAP2.width, height: MAP2.height, fill: RADIUS_FILL }).bbox;
-  const groups = groupGis(points, 35.0161, 126.7108, box);
-  assert.equal(groups.length, 4, '멀리(서울 근처)는 범위 밖, 시험천 두 건은 한 칸');
-  const stream = groups.find(g => g.name === '시험천');
-  assert.deepEqual(stream.kinds, ['25/26', '26/27 H5']);
-  assert.equal(stream.count, 2);
-  assert.equal(stream.color, 'FF0000', '묶음 칸은 가장 최근 건의 색');
-  assert.match(stream.label, /시험천 25\/26·26\/27 H5 \(2건\)/);
-  assert.equal(stream.dates, '2025-12-01 ~ 2026-11-20');
-  assert.ok(stream.distance > 1000 && stream.distance < 3000, String(stream.distance));
-  for (let i = 1; i < groups.length; i++) assert.ok(groups[i - 1].distance <= groups[i].distance);
+  const entries = gisEntries(points, 35.0161, 126.7108, box);
+  assert.equal(entries.length, 5, '멀리(서울 근처)만 범위 밖, 같은 제목 시험천 두 줄도 따로');
+  const stream = entries.filter(g => g.name === '시험천');
+  assert.deepEqual(stream.map(g => [g.label, g.color, g.dates, g.count]), [['시험천 25/26', '377EB8', '2025-12-01', 1], ['시험천 26/27 H5', 'FF0000', '2026-11-20', 1]]);
+  assert.ok(stream[0].distance > 1000 && stream[0].distance < 3000, String(stream[0].distance));
+  for (let i = 1; i < entries.length; i++) assert.ok(entries[i - 1].distance <= entries[i].distance);
+});
+
+test('ADV-02: 엑셀 줄 순서를 바꿔도 칸 수·거리·순서가 같다(제목이 같아도, 비어 있어도 묶지 않는다)', () => {
+  const rows = [['구분', '위도', '경도', '제목'], ['a', 37, 127, '농장'], ['b', 37, 127.009, '농장'], ['c', 37, 127.018, '농장'], ['d', 37, 127.01, ''], ['e', 37, 127.0101, '']];
+  const run = order => gisEntries(parseGis(Object.assign([rows[0], ...order.map(i => rows[i])], { fills: [] })).points, 37, 127, [126, 36, 128, 38]).map(g => [g.label, Math.round(g.distance)]);
+  const base = run([1, 2, 3, 4, 5]);
+  assert.equal(base.length, 5);
+  assert.deepEqual(base[0], ['농장 a', 0]);
+  for (const order of [[2, 1, 3, 4, 5], [3, 2, 1, 5, 4], [5, 4, 3, 2, 1], [4, 1, 5, 3, 2]]) assert.deepEqual(run(order), base, order.join(','));
+  assert.equal(base.filter(([label]) => label.startsWith('이름 없음')).length, 2);
 });
 
 test('GIS 권역 안: 조사구역 안에 든 지점만 구분별로 센다', async () => {
@@ -279,18 +285,18 @@ test('GIS 권역 안: 조사구역 안에 든 지점만 구분별로 센다', as
   assert.equal(pointInGeometry(byName('영산강중류'), 127.5, 37.5), false);
 });
 
-test('GIS 칸: 주황 칸으로 올라가고 체크한 묶음만 올라간다', async () => {
+test('GIS 칸: 표현색 칸으로 올라가고 체크한 항목만 올라간다', async () => {
   const { points } = parseGis(await readXlsx(fs.readFileSync(gisFile)));
   const view = makeView({ lat: 35.0161, lon: 126.7108, radiusM: 50000, width: MAP2.width, height: MAP2.height, fill: RADIUS_FILL });
-  const groups = groupGis(points, 35.0161, 126.7108, view.bbox);
+  const groups = gisEntries(points, 35.0161, 126.7108, view.bbox);
   const { items } = layoutBirdSlide(view, { sites: groups, pointName: '나주' });
   const names = items.filter(i => i.name.startsWith('GIS 지점 이름'));
-  assert.equal(names.length, 4);
-  assert.deepEqual(names.map(i => i.line.color).sort(), ['377EB8'.length && 'A6CEE3', 'E8590C', 'FF0000', 'FFFF33'].sort(), '표현색(없으면 주황)이 칸 테두리 색');
+  assert.equal(names.length, 5);
+  assert.deepEqual(names.map(i => i.line.color).sort(), ['377EB8', 'A6CEE3', 'E8590C', 'FF0000', 'FFFF33'].sort(), '표현색(없으면 주황)이 칸 테두리 색');
   const dist = items.filter(i => i.name === 'GIS 지점 거리 (편집 가능)');
   assert.ok(dist.some(i => i.fill === 'FF0000' && i.color === 'FFFFFF') && dist.some(i => i.fill === 'FFFF33' && i.color === '000000'), '거리 칸은 표현색, 글자는 읽히는 색');
   assert.ok(items.filter(i => i.name.startsWith('도래지')).concat(items.filter(i => i.name.startsWith('GIS'))).every(i => i.pt <= 18), '슬라이드 2 글씨는 18pt 이하');
-  assert.ok(names.some(i => /시험천 25\/26·26\/27 H5 \(2건\)/.test(i.text)));
+  assert.ok(names.some(i => /시험천 26\/27 H5/.test(i.text)) && !names.some(i => /건\)/.test(i.text)));
   assert.equal(layoutBirdSlide(view, { sites: groups.slice(0, 1), pointName: '나주' }).items.filter(i => i.name.startsWith('GIS 지점 이름')).length, 1);
 });
 
@@ -502,16 +508,14 @@ test('R2-01: 선택 상태가 없을 때(최초)는 원본 정책(가까운 노�
 // ───────── 3차 적대적 리뷰 회귀(R3-01·02) ─────────
 import { parseDate } from '../src/gis.js';
 const BOX = [124, 32, 132, 40];
-const grouped = rows => groupGis(parseGis(Object.assign(rows, { fills: [] })).points, 36, 128, BOX);
+const entriesOf = rows => gisEntries(parseGis(Object.assign(rows, { fills: [] })).points, 36, 128, BOX);
 const H = ['구분', '위도', '경도', '제목', '날짜', '표현색'];
 
-test('R3-01: 한 자리 월·일 문자열 날짜도 시간순으로 기간과 최신 색을 정한다(행 순서를 뒤집어도 같다)', () => {
+test('R3-01: 한 자리 월·일 문자열 날짜는 YYYY-MM-DD로 정규화되고 항목 순서는 행 순서와 무관하다', () => {
   const a = ['예전', 36, 128, '같은농장', '2026-2-01', 'red'], b = ['최근', 36, 128, '같은농장', '2026-11-01', 'blue'];
-  for (const rows of [[H, a, b], [H, b, a]]) {
-    const [g] = grouped(rows);
-    assert.equal(g.dates, '2026-02-01 ~ 2026-11-01');
-    assert.equal(g.color, '0000FF');
-  }
+  const one = entriesOf([H, a, b]), two = entriesOf([H, b, a]);
+  assert.deepEqual(one.map(g => [g.dates, g.color]), [['2026-02-01', 'FF0000'], ['2026-11-01', '0000FF']]); // 같은 자리면 날짜순
+  assert.deepEqual(two.map(g => [g.dates, g.color]), one.map(g => [g.dates, g.color]));
 });
 
 test('R3-01: 2026-2-1과 2026-02-01은 같은 날짜, 숫자 일련번호와 문자열을 섞어도 같은 기준', () => {
@@ -521,8 +525,7 @@ test('R3-01: 2026-2-1과 2026-02-01은 같은 날짜, 숫자 일련번호와 문
   assert.equal(parseDate(46353).sortKey, parseDate('2026-11-27').sortKey);
   assert.equal(parseDate(44891, true).sortKey, parseDate('2026/11/27').sortKey);
   for (const t of ['2026.11.27', '2026년 11월 27일', '20261127', '2026-11-27 10:30', '2026-11-27T23:59:59+09:00']) assert.equal(parseDate(t).text, '2026-11-27', t);
-  const [g] = grouped([H, ['숫자', 36, 128, 'x', 46353 - 200, 'red'], ['문자', 36, 128, 'x', '2026-6-1', 'blue']]);
-  assert.equal(g.color, '0000FF');
+  assert.deepEqual(entriesOf([H, ['숫자', 36, 128, 'x', 46353 - 200, 'red'], ['문자', 36, 128, 'x', '2026-6-1', 'blue']]).map(g => g.dates), ['2026-05-11', '2026-06-01']);
 });
 
 test('R3-01: 윤년·월말·존재하지 않는 날짜 — 보정하지 않고 유효하지 않음, 모호한 형식도 추정하지 않음', () => {
@@ -538,26 +541,23 @@ test('R3-01: 윤년·월말·존재하지 않는 날짜 — 보정하지 않고 
   assert.equal(parseDate(null).valid, true);
 });
 
-test('R3-01: 날짜 미확인(빈 값·잘못된 값)은 최신 상태를 덮어쓰지 않고, 잘못된 날짜는 건수로 알린다', () => {
+test('R3-01: 날짜 미확인(빈 값·잘못된 값)은 날짜를 비워 두고, 잘못된 날짜는 건수로 알린다', () => {
   const rows = [H, ['A', 36, 128, 'x', '2026-3-1', 'red'], ['B', 36, 128, 'x', '', 'blue'], ['C', 36, 128, 'x', '2026-02-30', 'green']];
   const { points, badDates, skipped } = parseGis(Object.assign(rows, { fills: [] }));
   assert.deepEqual(badDates, [4]); // 엑셀 4행
   assert.equal(skipped, 0);        // 좌표 오류로 제외한 행과 구분
   assert.equal(points.length, 3);  // 파일·행을 거부하지 않고 날짜만 미확인으로 둔다
-  const [g] = groupGis(points, 36, 128, BOX);
-  assert.equal(g.color, 'FF0000');
-  assert.equal(g.dates, '2026-03-01');
-  const [undated] = grouped([H, ['A', 36, 128, 'y', '', 'red'], ['B', 36, 128, 'y', '', 'blue']]);
-  assert.equal(undated.dates, ''); assert.equal(undated.color, '0000FF'); // 모두 미확인이면 마지막 행의 색
+  const list = gisEntries(points, 36, 128, BOX);
+  assert.deepEqual(list.map(g => g.dates), ['', '', '2026-03-01']); // 날짜 미확인은 빈 칸(지어내지 않음), 같은 자리에선 앞쪽
+  assert.equal(list.find(g => g.dates === '2026-03-01').color, 'FF0000');
 });
 
-test('R3-01·02: 실제 xlsx(문자열·숫자 혼합) → readXlsx → parseGis → groupGis, 불량 날짜 행 번호', async () => {
+test('R3-01·02: 실제 xlsx(문자열·숫자 혼합) → readXlsx → parseGis → gisEntries, 불량 날짜 행 번호', async () => {
   const { rows, points, badDates } = await sheetOf('gis-date-strings.xlsx');
   assert.deepEqual(badDates, [5, 6]);
   assert.equal(points.length, 5);
-  const [g] = groupGis(points, 36, 128, BOX).filter(x => x.title === '같은농장');
-  assert.equal(g.dates, '2026-02-01 ~ 2026-11-01');
-  assert.equal(g.color, '0000FF');
+  const farm = gisEntries(points, 36, 128, BOX).filter(x => x.title === '같은농장');
+  assert.deepEqual(farm.map(g => [g.dates, g.color]), [['2026-02-01', 'FF0000'], ['2026-05-10', ''], ['2026-11-01', '0000FF']]);
   assert.equal(rows.sheetName, 'S');
 });
 
