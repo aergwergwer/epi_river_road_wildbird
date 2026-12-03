@@ -269,7 +269,7 @@ function buildTables() {
   const redrawBird = () => { b.relayout(selectedSites, selectedGis); birdCaption(); showPreviews(); };
   fillTable($('birdTable'), b.sites.map(s => ({
     item: s, name: s.name, kind: '철새도래지', distance: fmtDistance(s.distance),
-    note: s.countUnknown ? '개체수 미확인(연결 실패)' : s.count === null ? `개체수 ${fmtCount(s.count)}` : `개체수 ${s.count.toLocaleString('ko-KR')}`,
+    note: (s.countUnknown ? '개체수 미확인(연결 실패)' : s.count === null ? `개체수 ${fmtCount(s.count)}` : `개체수 ${s.count.toLocaleString('ko-KR')}`) + (s.countNote ? ` · ${s.countNote}` : ''),
     extra: s.gis.map(g => `${g.kind} ${g.count}건`).join(', '),
   })), selectedSites, on => { selectedSites = on; redrawBird(); });
   $('gisTable').hidden = !gisInput.points.length;

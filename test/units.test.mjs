@@ -592,3 +592,35 @@ test('R3-01: 업로드 안내에 날짜 미확인 행 수가 표시된다', asyn
   assert.match(msgs.at(-1), /좌표가 없거나 범위 밖인 1행 제외/);
   assert.match(msgs.at(-1), /날짜 미확인.*2건.*3·7행/);
 });
+
+// ───────── 적대적 리뷰(2026-12-03) ADV-01: 경계 ↔ 조사지역 대응 ─────────
+import { surveySites as sitesOf, applyCounts as countsOf, areasWithoutBoundary } from '../src/birds.js';
+const realAreas = JSON.parse(fs.readFileSync(new URL('./fixtures/nibr-areas-20261203.json', import.meta.url))).areas;
+const realBoundaries = JSON.parse(fs.readFileSync(new URL('../data/nibr-boundaries.json', import.meta.url)));
+const KOREA = [124, 33, 132, 39];
+
+test('ADV-01: 실제 조사지역 목록(234곳)과 경계 231곳 — 포천천,영평천 경계가 포천천(207)에 연결되고 개체수가 반영된다', () => {
+  const sites = sitesOf(realBoundaries, realAreas, 37.9, 127.2, KOREA);
+  assert.equal(sites.length, 231);
+  assert.equal(sites.filter(s => s.nibrId === null).length, 0); // 경계는 모두 연결
+  const pocheon = sites.find(s => s.name === '포천천,영평천');
+  assert.equal(pocheon.nibrId, 207);
+  assert.match(pocheon.countNote, /포천천 조사지역 기준/);
+  countsOf(sites, [{ properties: { area_sno: 207, cnt_tot: 605 } }]);
+  assert.equal(pocheon.count, 605);
+  assert.equal(sites.filter(s => s.countNote).length, 1); // 대응표는 이름이 다른 곳에만 쓴다
+});
+
+test('ADV-01: 경계가 없는 조사지역(경안천·화성호 등)은 표시 대상에 들어가지 않지만 목록에서 지워지지 않는다', () => {
+  const missing = areasWithoutBoundary(realBoundaries, realAreas).map(a => a.area_nm).sort();
+  assert.deepEqual(missing, ['경안천', '속초-강릉해안', '화성호'].sort());
+  const sites = sitesOf(realBoundaries, realAreas, 37.4, 127.3, KOREA);
+  for (const name of missing) assert.ok(!sites.some(s => s.name === name), name);
+  assert.ok(realAreas.some(a => a.area_nm === '경안천')); // 자료는 그대로
+  // 경계 자료가 생기면 자동으로 표시된다
+  const square = { type: 'Polygon', coordinates: [[[127.3, 37.4], [127.31, 37.4], [127.31, 37.41], [127.3, 37.41], [127.3, 37.4]]] };
+  const added = { ...realBoundaries, features: [...realBoundaries.features, { id: 'x', properties: { name: '경안천' }, geometry: square }] };
+  const withNew = sitesOf(added, realAreas, 37.4, 127.3, KOREA).find(s => s.name === '경안천');
+  assert.equal(withNew.nibrId, 223);
+  assert.ok(!areasWithoutBoundary(added, realAreas).some(a => a.area_nm === '경안천'));
+});

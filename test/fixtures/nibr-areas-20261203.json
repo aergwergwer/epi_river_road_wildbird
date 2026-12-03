@@ -1,0 +1,942 @@
+{
+"source": "https://species.nibr.go.kr/bird/home/geo/searchAjax.do?type=visitant_obsv_area (BRDA)",
+"retrievedAt": "2026-12-03",
+"areas": [
+{
+"area_sno": 1,
+"area_nm": "철원평야"
+},
+{
+"area_sno": 2,
+"area_nm": "연천"
+},
+{
+"area_sno": 3,
+"area_nm": "성산대교-성수대교"
+},
+{
+"area_sno": 4,
+"area_nm": "성수대교-팔당댐"
+},
+{
+"area_sno": 5,
+"area_nm": "중랑천"
+},
+{
+"area_sno": 6,
+"area_nm": "탄천"
+},
+{
+"area_sno": 7,
+"area_nm": "팔당호"
+},
+{
+"area_sno": 8,
+"area_nm": "남한강(양평-여주)"
+},
+{
+"area_sno": 9,
+"area_nm": "횡성호"
+},
+{
+"area_sno": 10,
+"area_nm": "남한강(여주-충주)"
+},
+{
+"area_sno": 11,
+"area_nm": "섬강"
+},
+{
+"area_sno": 12,
+"area_nm": "북한강"
+},
+{
+"area_sno": 13,
+"area_nm": "소양호하류"
+},
+{
+"area_sno": 14,
+"area_nm": "성산대교-행주대교"
+},
+{
+"area_sno": 15,
+"area_nm": "안양천"
+},
+{
+"area_sno": 16,
+"area_nm": "한강하구"
+},
+{
+"area_sno": 17,
+"area_nm": "한강하류"
+},
+{
+"area_sno": 18,
+"area_nm": "임진강"
+},
+{
+"area_sno": 19,
+"area_nm": "강화도"
+},
+{
+"area_sno": 20,
+"area_nm": "석모도"
+},
+{
+"area_sno": 21,
+"area_nm": "교동도"
+},
+{
+"area_sno": 22,
+"area_nm": "영종도"
+},
+{
+"area_sno": 24,
+"area_nm": "송도"
+},
+{
+"area_sno": 25,
+"area_nm": "청라·굴포천하구"
+},
+{
+"area_sno": 26,
+"area_nm": "대부도"
+},
+{
+"area_sno": 27,
+"area_nm": "시화호"
+},
+{
+"area_sno": 28,
+"area_nm": "왕송저수지"
+},
+{
+"area_sno": 29,
+"area_nm": "물왕저수지"
+},
+{
+"area_sno": 30,
+"area_nm": "발안저수지"
+},
+{
+"area_sno": 31,
+"area_nm": "서호"
+},
+{
+"area_sno": 32,
+"area_nm": "진위천"
+},
+{
+"area_sno": 33,
+"area_nm": "이동저수지"
+},
+{
+"area_sno": 34,
+"area_nm": "고삼저수지"
+},
+{
+"area_sno": 35,
+"area_nm": "청미천"
+},
+{
+"area_sno": 36,
+"area_nm": "풍서천"
+},
+{
+"area_sno": 37,
+"area_nm": "곡교천"
+},
+{
+"area_sno": 38,
+"area_nm": "봉강천"
+},
+{
+"area_sno": 39,
+"area_nm": "남양만"
+},
+{
+"area_sno": 40,
+"area_nm": "남양호"
+},
+{
+"area_sno": 41,
+"area_nm": "아산만"
+},
+{
+"area_sno": 42,
+"area_nm": "아산호"
+},
+{
+"area_sno": 43,
+"area_nm": "삽교호"
+},
+{
+"area_sno": 44,
+"area_nm": "예당저수지"
+},
+{
+"area_sno": 45,
+"area_nm": "석문호"
+},
+{
+"area_sno": 46,
+"area_nm": "대호지"
+},
+{
+"area_sno": 47,
+"area_nm": "가로림만"
+},
+{
+"area_sno": 48,
+"area_nm": "태안군 이원면 해안"
+},
+{
+"area_sno": 49,
+"area_nm": "태안군 근흥면 해안"
+},
+{
+"area_sno": 50,
+"area_nm": "수룡저수지"
+},
+{
+"area_sno": 51,
+"area_nm": "태안군 남면 해안"
+},
+{
+"area_sno": 52,
+"area_nm": "안면도"
+},
+{
+"area_sno": 53,
+"area_nm": "대청호"
+},
+{
+"area_sno": 54,
+"area_nm": "백곡지"
+},
+{
+"area_sno": 55,
+"area_nm": "초평지"
+},
+{
+"area_sno": 56,
+"area_nm": "괴산호"
+},
+{
+"area_sno": 57,
+"area_nm": "충주호"
+},
+{
+"area_sno": 58,
+"area_nm": "간월호"
+},
+{
+"area_sno": 59,
+"area_nm": "부남호"
+},
+{
+"area_sno": 60,
+"area_nm": "미호천"
+},
+{
+"area_sno": 61,
+"area_nm": "금강상류"
+},
+{
+"area_sno": 62,
+"area_nm": "금강중류"
+},
+{
+"area_sno": 63,
+"area_nm": "잠홍저수지"
+},
+{
+"area_sno": 64,
+"area_nm": "성암저수지"
+},
+{
+"area_sno": 65,
+"area_nm": "인평저수지"
+},
+{
+"area_sno": 66,
+"area_nm": "풍전저수지"
+},
+{
+"area_sno": 67,
+"area_nm": "탑정저수지"
+},
+{
+"area_sno": 68,
+"area_nm": "경천저수지"
+},
+{
+"area_sno": 69,
+"area_nm": "장항 해안"
+},
+{
+"area_sno": 70,
+"area_nm": "봉선저수지"
+},
+{
+"area_sno": 71,
+"area_nm": "부사호"
+},
+{
+"area_sno": 72,
+"area_nm": "유부도"
+},
+{
+"area_sno": 73,
+"area_nm": "금강하구"
+},
+{
+"area_sno": 74,
+"area_nm": "금강호"
+},
+{
+"area_sno": 75,
+"area_nm": "만경강하류"
+},
+{
+"area_sno": 76,
+"area_nm": "옥구저수지"
+},
+{
+"area_sno": 77,
+"area_nm": "옥려저수지"
+},
+{
+"area_sno": 78,
+"area_nm": "만경강중류"
+},
+{
+"area_sno": 79,
+"area_nm": "동진강"
+},
+{
+"area_sno": 80,
+"area_nm": "청호저수지"
+},
+{
+"area_sno": 81,
+"area_nm": "조류지"
+},
+{
+"area_sno": 82,
+"area_nm": "능제"
+},
+{
+"area_sno": 83,
+"area_nm": "백산지"
+},
+{
+"area_sno": 84,
+"area_nm": "고마제"
+},
+{
+"area_sno": 85,
+"area_nm": "장성호"
+},
+{
+"area_sno": 86,
+"area_nm": "옥정호"
+},
+{
+"area_sno": 87,
+"area_nm": "담양호"
+},
+{
+"area_sno": 88,
+"area_nm": "영산강상류"
+},
+{
+"area_sno": 89,
+"area_nm": "동복호"
+},
+{
+"area_sno": 90,
+"area_nm": "지석천"
+},
+{
+"area_sno": 91,
+"area_nm": "황룡강"
+},
+{
+"area_sno": 92,
+"area_nm": "동림저수지"
+},
+{
+"area_sno": 93,
+"area_nm": "곰소만"
+},
+{
+"area_sno": 94,
+"area_nm": "고창 해안"
+},
+{
+"area_sno": 95,
+"area_nm": "법성포"
+},
+{
+"area_sno": 96,
+"area_nm": "영광-함평 해안"
+},
+{
+"area_sno": 97,
+"area_nm": "대동댐"
+},
+{
+"area_sno": 98,
+"area_nm": "무안군 현경면·운남면"
+},
+{
+"area_sno": 99,
+"area_nm": "무안군 해제면·신안군 지도읍"
+},
+{
+"area_sno": 100,
+"area_nm": "무안저수지"
+},
+{
+"area_sno": 101,
+"area_nm": "무안-목포 해안"
+},
+{
+"area_sno": 102,
+"area_nm": "압해도"
+},
+{
+"area_sno": 103,
+"area_nm": "암태도"
+},
+{
+"area_sno": 104,
+"area_nm": "영산호"
+},
+{
+"area_sno": 105,
+"area_nm": "우습제"
+},
+{
+"area_sno": 106,
+"area_nm": "영산강중류"
+},
+{
+"area_sno": 107,
+"area_nm": "영암호"
+},
+{
+"area_sno": 108,
+"area_nm": "금호호"
+},
+{
+"area_sno": 109,
+"area_nm": "고천암호"
+},
+{
+"area_sno": 110,
+"area_nm": "랑초(개초)저수지"
+},
+{
+"area_sno": 111,
+"area_nm": "군내호"
+},
+{
+"area_sno": 112,
+"area_nm": "둔전저수지"
+},
+{
+"area_sno": 113,
+"area_nm": "주암호"
+},
+{
+"area_sno": 114,
+"area_nm": "상사호"
+},
+{
+"area_sno": 115,
+"area_nm": "보성강저수지"
+},
+{
+"area_sno": 116,
+"area_nm": "완도호"
+},
+{
+"area_sno": 117,
+"area_nm": "신방지"
+},
+{
+"area_sno": 118,
+"area_nm": "군곡저수지"
+},
+{
+"area_sno": 119,
+"area_nm": "해원저수지"
+},
+{
+"area_sno": 120,
+"area_nm": "강진만"
+},
+{
+"area_sno": 121,
+"area_nm": "사내호"
+},
+{
+"area_sno": 122,
+"area_nm": "만덕호"
+},
+{
+"area_sno": 123,
+"area_nm": "고금도"
+},
+{
+"area_sno": 124,
+"area_nm": "조약도"
+},
+{
+"area_sno": 125,
+"area_nm": "장흥 해안"
+},
+{
+"area_sno": 126,
+"area_nm": "보성만, 득량만"
+},
+{
+"area_sno": 127,
+"area_nm": "점암저수지"
+},
+{
+"area_sno": 128,
+"area_nm": "고흥호"
+},
+{
+"area_sno": 129,
+"area_nm": "포두면 간척지, 해창만"
+},
+{
+"area_sno": 130,
+"area_nm": "여자만"
+},
+{
+"area_sno": 131,
+"area_nm": "순천만"
+},
+{
+"area_sno": 132,
+"area_nm": "광양만, 갈사만"
+},
+{
+"area_sno": 133,
+"area_nm": "섬진강 하구·수어천 하류"
+},
+{
+"area_sno": 134,
+"area_nm": "남해 해안"
+},
+{
+"area_sno": 135,
+"area_nm": "창선도"
+},
+{
+"area_sno": 136,
+"area_nm": "사천만"
+},
+{
+"area_sno": 137,
+"area_nm": "진양호"
+},
+{
+"area_sno": 138,
+"area_nm": "당도만"
+},
+{
+"area_sno": 139,
+"area_nm": "대가저수지"
+},
+{
+"area_sno": 140,
+"area_nm": "거제도 해안"
+},
+{
+"area_sno": 141,
+"area_nm": "주남저수지"
+},
+{
+"area_sno": 142,
+"area_nm": "산남저수지"
+},
+{
+"area_sno": 143,
+"area_nm": "동판저수지"
+},
+{
+"area_sno": 144,
+"area_nm": "봉암갯벌"
+},
+{
+"area_sno": 145,
+"area_nm": "우포"
+},
+{
+"area_sno": 146,
+"area_nm": "목포"
+},
+{
+"area_sno": 147,
+"area_nm": "사지포"
+},
+{
+"area_sno": 148,
+"area_nm": "합천호"
+},
+{
+"area_sno": 149,
+"area_nm": "황강"
+},
+{
+"area_sno": 150,
+"area_nm": "화원"
+},
+{
+"area_sno": 151,
+"area_nm": "금호강하류"
+},
+{
+"area_sno": 152,
+"area_nm": "구미 해평"
+},
+{
+"area_sno": 153,
+"area_nm": "감천"
+},
+{
+"area_sno": 154,
+"area_nm": "낙동강(일선교-안동시)"
+},
+{
+"area_sno": 155,
+"area_nm": "내성천"
+},
+{
+"area_sno": 156,
+"area_nm": "안동호"
+},
+{
+"area_sno": 157,
+"area_nm": "임하호"
+},
+{
+"area_sno": 158,
+"area_nm": "낙동강(달성-남지)"
+},
+{
+"area_sno": 159,
+"area_nm": "낙동강(남지-삼랑진)"
+},
+{
+"area_sno": 160,
+"area_nm": "낙동강(삼랑진-대동)"
+},
+{
+"area_sno": 161,
+"area_nm": "회동저수지"
+},
+{
+"area_sno": 162,
+"area_nm": "회야호"
+},
+{
+"area_sno": 163,
+"area_nm": "낙동강하류"
+},
+{
+"area_sno": 164,
+"area_nm": "낙동강 하구"
+},
+{
+"area_sno": 165,
+"area_nm": "덕동호"
+},
+{
+"area_sno": 166,
+"area_nm": "보문호"
+},
+{
+"area_sno": 167,
+"area_nm": "형산강중류"
+},
+{
+"area_sno": 168,
+"area_nm": "형산강하류"
+},
+{
+"area_sno": 169,
+"area_nm": "안계저수지"
+},
+{
+"area_sno": 170,
+"area_nm": "용연지"
+},
+{
+"area_sno": 171,
+"area_nm": "하곡지"
+},
+{
+"area_sno": 172,
+"area_nm": "부산-울산 해안"
+},
+{
+"area_sno": 173,
+"area_nm": "울산-구룡포 해안"
+},
+{
+"area_sno": 174,
+"area_nm": "울산만"
+},
+{
+"area_sno": 175,
+"area_nm": "태화강"
+},
+{
+"area_sno": 176,
+"area_nm": "포항-영덕 해안"
+},
+{
+"area_sno": 177,
+"area_nm": "영덕-평해 해안"
+},
+{
+"area_sno": 178,
+"area_nm": "평해-울진 해안"
+},
+{
+"area_sno": 179,
+"area_nm": "울진-원덕 해안"
+},
+{
+"area_sno": 180,
+"area_nm": "원덕-삼척 해안"
+},
+{
+"area_sno": 181,
+"area_nm": "삼척-강릉 해안"
+},
+{
+"area_sno": 182,
+"area_nm": "경포호"
+},
+{
+"area_sno": 183,
+"area_nm": "강릉 남대천"
+},
+{
+"area_sno": 184,
+"area_nm": "강릉-주문진 해안"
+},
+{
+"area_sno": 185,
+"area_nm": "주문진-양양 해안"
+},
+{
+"area_sno": 186,
+"area_nm": "양양 남대천"
+},
+{
+"area_sno": 187,
+"area_nm": "양양-속초 해안"
+},
+{
+"area_sno": 188,
+"area_nm": "청초호"
+},
+{
+"area_sno": 189,
+"area_nm": "영랑호"
+},
+{
+"area_sno": 190,
+"area_nm": "속초-간성 해안"
+},
+{
+"area_sno": 191,
+"area_nm": "송지호"
+},
+{
+"area_sno": 192,
+"area_nm": "화진포"
+},
+{
+"area_sno": 193,
+"area_nm": "간성-대진 해안"
+},
+{
+"area_sno": 194,
+"area_nm": "고성군 해상"
+},
+{
+"area_sno": 195,
+"area_nm": "성산-위미 해안"
+},
+{
+"area_sno": 196,
+"area_nm": "성산"
+},
+{
+"area_sno": 197,
+"area_nm": "화북-대정 해안"
+},
+{
+"area_sno": 198,
+"area_nm": "서귀-안덕 해안"
+},
+{
+"area_sno": 199,
+"area_nm": "하도"
+},
+{
+"area_sno": 200,
+"area_nm": "화북-성산 해안"
+},
+{
+"area_sno": 201,
+"area_nm": "대아저수지"
+},
+{
+"area_sno": 202,
+"area_nm": "동상저수지"
+},
+{
+"area_sno": 203,
+"area_nm": "병천천"
+},
+{
+"area_sno": 204,
+"area_nm": "안성천"
+},
+{
+"area_sno": 205,
+"area_nm": "공릉천중류"
+},
+{
+"area_sno": 206,
+"area_nm": "황구지천"
+},
+{
+"area_sno": 207,
+"area_nm": "포천천"
+},
+{
+"area_sno": 208,
+"area_nm": "원주천"
+},
+{
+"area_sno": 209,
+"area_nm": "무심천"
+},
+{
+"area_sno": 210,
+"area_nm": "보강천"
+},
+{
+"area_sno": 211,
+"area_nm": "복하천"
+},
+{
+"area_sno": 212,
+"area_nm": "무한천"
+},
+{
+"area_sno": 213,
+"area_nm": "해미천"
+},
+{
+"area_sno": 214,
+"area_nm": "전주천"
+},
+{
+"area_sno": 215,
+"area_nm": "양산천"
+},
+{
+"area_sno": 216,
+"area_nm": "용수저수지"
+},
+{
+"area_sno": 217,
+"area_nm": "금호강중류"
+},
+{
+"area_sno": 218,
+"area_nm": "삽교천"
+},
+{
+"area_sno": 223,
+"area_nm": "경안천"
+},
+{
+"area_sno": 224,
+"area_nm": "공릉천하류"
+},
+{
+"area_sno": 225,
+"area_nm": "화포천"
+},
+{
+"area_sno": 226,
+"area_nm": "화성호"
+},
+{
+"area_sno": 227,
+"area_nm": "보령호"
+},
+{
+"area_sno": 228,
+"area_nm": "천수만"
+},
+{
+"area_sno": 1000,
+"area_nm": "고막원천"
+},
+{
+"area_sno": 1001,
+"area_nm": "논산천"
+},
+{
+"area_sno": 1002,
+"area_nm": "신천"
+},
+{
+"area_sno": 1003,
+"area_nm": "원천리천"
+},
+{
+"area_sno": 1004,
+"area_nm": "원평천"
+},
+{
+"area_sno": 1005,
+"area_nm": "장척저수지"
+},
+{
+"area_sno": 1006,
+"area_nm": "남강"
+},
+{
+"area_sno": 1008,
+"area_nm": "갑천"
+},
+{
+"area_sno": 1009,
+"area_nm": "달천"
+},
+{
+"area_sno": 1010,
+"area_nm": "동진강중류"
+},
+{
+"area_sno": 1014,
+"area_nm": "속초-강릉해안"
+}
+]
+}

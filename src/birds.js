@@ -37,6 +37,31 @@ export function viewportAnchor(geometry, box) {
 }
 
 /**
+ * 경계 이름 → 국립생물자원관 조사지역 이름 대응(이름이 달라 그대로는 연결되지 않는 경우만).
+ * 경계 범위와 조사지역 범위가 다를 수 있어 note로 개체수의 기준을 함께 알린다.
+ * 확인 근거: 조사지역 목록(visitant_obsv_area, 2026-12-03)과 경계 231개소(20250103)를 대조한 결과.
+ */
+export const AREA_ALIASES = new Map([
+  [norm('포천천,영평천'), { area: '포천천', note: '개체수는 포천천 조사지역 기준(경계에는 영평천 포함)' }],
+]);
+
+/**
+ * 경계가 없는 조사지역(예: 경안천·화성호)은 지도·표·보고서에 표시하지 않는다.
+ * 조사지역 목록 자체는 지우지 않으며, 경계 자료가 생기면(경계 파일에 같은 이름이 추가되면) 자동으로 표시된다.
+ * 표시할 구역은 언제나 '경계'에서 출발해 만들기 때문이다(surveySites). 이 함수는 그런 조사지역을 확인용으로 돌려준다.
+ */
+export function areasWithoutBoundary(boundaries, areas) {
+  const linked = new Set();
+  for (const feature of boundaries.features) {
+    const key = norm(feature.properties?.name || feature.properties?.area_nm);
+    linked.add(key);
+    const alias = AREA_ALIASES.get(key);
+    if (alias) linked.add(norm(alias.area));
+  }
+  return areas.filter(area => !linked.has(norm(area.area_nm)));
+}
+
+/**
  * 지도 범위(box)에 걸치는 조사구역을 모두 거리순으로 돌려준다(반경 밖이라도 지도에 보이면 포함, 원본 방식).
  * 경계 GeoJSON 이름과 조사지역 목록(area_nm)을 이름으로 이어 개체수 조회용 id(area_sno)를 붙인다. 이름이 겹치면 연결하지 않는다.
  * point는 라벨 기준점(지도 범위 안의 경계 위 점), distance는 기준점(lat, lon)에서 구역 경계까지의 최단거리(구역 안이면 0)다.
@@ -56,11 +81,12 @@ export function surveySites(boundaries, areas, lat, lon, box) {
     if (!anchor) continue;
     const found = measureBoundary(geometry, lat, lon);
     const name = String(feature.properties?.name || feature.properties?.area_nm || '이름 없음');
-    const matches = byName.get(norm(name)) || [];
+    const alias = AREA_ALIASES.get(norm(name));
+    const matches = byName.get(norm(name)) || (alias && byName.get(norm(alias.area))) || [];
     const area = matches.length === 1 ? matches[0] : null;
     sites.push({
       id: feature.id, name, geometry, distance: Number.isFinite(found.distance) ? found.distance : null, inside: found.inside, point: anchor,
-      nibrId: area?.area_sno ?? null, count: null,
+      nibrId: area?.area_sno ?? null, count: null, countNote: area && alias ? alias.note : '',
       reason: area ? '선택 월 자료 없음' : matches.length ? '동명 조사지역 확인 필요' : '조사지역명 불일치',
     });
   }
