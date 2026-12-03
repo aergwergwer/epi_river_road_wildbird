@@ -624,3 +624,9 @@ test('ADV-01: 경계가 없는 조사지역(경안천·화성호 등)은 표시 
   assert.equal(withNew.nibrId, 223);
   assert.ok(!areasWithoutBoundary(added, realAreas).some(a => a.area_nm === '경안천'));
 });
+
+test('ADV-01: 속초-강릉해안(1014)은 표시하지 않고, 같은 해안의 세 구역(184·185·187)은 각각 연결된다', () => {
+  const sites = sitesOf(realBoundaries, realAreas, 38.0, 128.65, KOREA);
+  assert.ok(!sites.some(s => s.nibrId === 1014 || s.name === '속초-강릉해안'));
+  for (const [name, id] of [['강릉-주문진 해안', 184], ['주문진-양양 해안', 185], ['양양-속초 해안', 187]]) assert.equal(sites.find(s => s.name === name)?.nibrId, id, name);
+});
