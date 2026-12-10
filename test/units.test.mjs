@@ -630,3 +630,34 @@ test('ADV-01: 속초-강릉해안(1014)은 표시하지 않고, 같은 해안의
   assert.ok(!sites.some(s => s.nibrId === 1014 || s.name === '속초-강릉해안'));
   for (const [name, id] of [['강릉-주문진 해안', 184], ['주문진-양양 해안', 185], ['양양-속초 해안', 187]]) assert.equal(sites.find(s => s.name === name)?.nibrId, id, name);
 });
+
+// ───────── 하천형 조사구역의 하천구역 확장(2026-12-10) ─────────
+import { lookup as lookupAll } from '../src/pipeline.js';
+import { fsStore as riverStore } from './helpers.mjs';
+const riverLinkTable = JSON.parse(fs.readFileSync(new URL('../data/nibr-river-links.json', import.meta.url))).links;
+const riverExcluded = JSON.parse(fs.readFileSync(new URL('../data/nibr-river-links.json', import.meta.url))).excluded;
+
+test('하천 확장 대응표: 하천형 구역만, 큰 강(구간으로 나뉜 강)·지역명·저수지는 제외', () => {
+  assert.deepEqual(riverLinkTable['미호천'].map(l => l.river), ['미호강']);
+  assert.deepEqual(riverLinkTable['포천천,영평천'].map(l => l.river).sort(), ['영평천', '포천천']);
+  for (const name of ['임진강', '곡교천', '무심천', '안성천', '강릉 남대천']) assert.ok(riverLinkTable[name], name);
+  for (const name of ['연천', '서호', '동진강중류', '금강상류', '남한강(양평-여주)', '만경강중류', '공릉천하류', '봉강천']) assert.ok(!riverLinkTable[name], name);
+  assert.match(riverExcluded['동진강'], /동진강중류/);
+});
+
+test('하천 확장: 청주 기준 조회에서 미호천은 미호강 하천구역으로 넓혀지고 개체수·거리는 조사구역 기준 그대로', async () => {
+  const boundariesAll = JSON.parse(fs.readFileSync(new URL('../data/nibr-boundaries.json', import.meta.url)));
+  const data = await lookupAll({
+    lat: 36.642, lon: 127.489, waterRadiusM: 3000, birdRadiusM: 20000, month: '', store: riverStore(), birdApi: null,
+    birdContext: { meta: { areas: [], dates: [] }, boundaries: boundariesAll, offline: '시험' }, riverLinks: riverLinkTable,
+  });
+  const miho = data.sites.find(s => s.name === '미호천');
+  assert.ok(miho.extension && miho.extension.features.length > 0);
+  assert.deepEqual(miho.extension.rivers, ['미호강']);
+  assert.ok(miho.extension.features.every(f => f.name === '미호강'));
+  assert.ok(Math.abs(miho.distance - 6400) < 300, String(miho.distance)); // 거리는 조사구역까지(확장 구간 아님)
+  assert.ok(data.sites.filter(s => s.extension).every(s => riverLinkTable[s.name]));
+  const none = await lookupAll({ lat: 36.642, lon: 127.489, waterRadiusM: 3000, birdRadiusM: 20000, month: '', store: riverStore(), birdApi: null,
+    birdContext: { meta: { areas: [], dates: [] }, boundaries: boundariesAll, offline: '시험' } });
+  assert.ok(!none.sites.some(s => s.extension), '대응표가 없으면 확장 없이 진행');
+});

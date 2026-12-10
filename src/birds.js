@@ -36,6 +36,9 @@ export function viewportAnchor(geometry, box) {
   return measureBoundary(geometry, center[1], center[0]).inside ? center : null;
 }
 
+/** 하천 코드 → 하천 키: 국가·지방 구간은 코드 셋째 자리만 다르므로(3001810 / 3021810) 그 자리를 뺀다. */
+export const riverKey = code => { const c = String(code); return c.slice(0, 2) + c.slice(3); };
+
 /**
  * 경계 이름 → 국립생물자원관 조사지역 이름 대응(이름이 달라 그대로는 연결되지 않는 경우만).
  * 경계 범위와 조사지역 범위가 다를 수 있어 note로 개체수의 기준을 함께 알린다.

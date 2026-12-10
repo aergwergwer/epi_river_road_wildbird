@@ -2,7 +2,7 @@
 import { inKorea } from './geo.js';
 import { makeView } from './view.js';
 import { measureWaters, measureRoads } from './analysis.js';
-import { surveySites, applyCounts, monthText } from './birds.js';
+import { surveySites, applyCounts, monthText, riverKey } from './birds.js';
 import { gisEntries, gisInside } from './gis.js';
 import { drawBackground } from './basemap.js';
 import { MAP1, MAP2, RADIUS_FILL, layoutWaterSlide, layoutBirdSlide, drawItems } from './layout.js';
@@ -24,7 +24,7 @@ export function boundaryInfo(boundaries) {
   return { snapshot: boundaries?.snapshot === true ? true : boundaries?.snapshot === false ? false : null, retrievedAt: at, source: typeof boundaries?.source === 'string' ? boundaries.source : '' };
 }
 
-export async function lookup({ lat, lon, waterRadiusM, birdRadiusM, month, store, birdApi, birdContext, gisPoints = [], onStatus = () => {} }) {
+export async function lookup({ lat, lon, waterRadiusM, birdRadiusM, month, store, birdApi, birdContext, gisPoints = [], riverLinks = {}, onStatus = () => {} }) {
   const waterView = makeView({ lat, lon, radiusM: waterRadiusM, width: MAP1.width, height: MAP1.height, fill: RADIUS_FILL });
   onStatus('하천·호수·도로 데이터를 읽는 중…');
   const [rivers, lakes, roads] = await Promise.all(['rivers', 'lakes', 'roads'].map(layer => store.load(layer, waterView.bbox)));
@@ -39,6 +39,16 @@ export async function lookup({ lat, lon, waterRadiusM, birdRadiusM, month, store
   onStatus('철새 조사구역과 개체수를 조회하는 중…');
   const birdView = makeView({ lat, lon, radiusM: birdRadiusM, width: MAP2.width, height: MAP2.height, fill: RADIUS_FILL });
   const sites = surveySites(birdContext.boundaries, birdContext.meta.areas, lat, lon, birdView.bbox);
+  // 하천형 조사구역은 같은 하천의 하천구역(지도 범위 안)으로 넓혀 그린다(data/nibr-river-links.json, 비조사 구간).
+  const linked = sites.filter(site => riverLinks[site.name]);
+  if (linked.length) {
+    const birdRivers = await store.load('rivers', birdView.bbox);
+    for (const site of linked) {
+      const keys = new Set(riverLinks[site.name].map(link => link.key));
+      const features = birdRivers.filter(r => keys.has(riverKey(r.code)));
+      if (features.length) site.extension = { rivers: riverLinks[site.name].map(link => link.river), features };
+    }
+  }
   // GIS 엑셀: 지도 범위의 지점은 묶어서 칸으로, 철새 권역(조사구역) 안의 지점은 구분별로 센다.
   const gis = gisEntries(gisPoints, lat, lon, birdView.bbox);
   for (const site of sites) site.gis = gisPoints.length ? gisInside(site.geometry, gisPoints) : [];
@@ -118,6 +128,7 @@ export async function renderSlides(data, { pointName, backgrounds, deps = {}, on
     onStatus('철새도래지 배경지도를 그리는 중…');
     const credit = await drawBackground(baseCtx, view, await withSentinel(backgrounds.bird, view, deps), { ...deps, onProgress: progress('철새도래지') });
     const boundary = deps.canvas3 || newCanvas(MAP2);
+    const scratch = deps.canvas4 || newCanvas(MAP2);
     const preview = deps.preview2 || newCanvas(MAP2);
     out.bird = {
       radiusM: data.birdRadiusM, monthLabel: data.birdOffline ? '미확인' : monthText(data.month), birdOffline: data.birdOffline, sites: data.sites, credit, preview, gis: data.gis, allGis: data.gis, boundaryInfo: data.boundaryInfo, generatedAt: data.generatedAt,
@@ -129,7 +140,7 @@ export async function renderSlides(data, { pointName, backgrounds, deps = {}, on
       const pickedGis = chosenGis ? data.gis.filter(group => chosenGis.has(group)) : data.gis;
       const bctx = boundary.getContext('2d');
       bctx.clearRect(0, 0, boundary.width, boundary.height);
-      drawBirdScene(bctx, view, { boundaries: data.boundaries, highlight: new Set(picked.map(site => site.id)) });
+      drawBirdScene(bctx, view, { boundaries: data.boundaries, highlight: new Set(picked.map(site => site.id)), extensions: picked.flatMap(site => site.extension?.features || []), scratch });
       drawGisDots(bctx, view, pickedGis);
       const { items, scale } = layoutBirdSlide(view, { sites: [...picked, ...pickedGis], pointName });
       const pctx = preview.getContext('2d');
@@ -137,7 +148,7 @@ export async function renderSlides(data, { pointName, backgrounds, deps = {}, on
       pctx.drawImage(boundary, 0, 0);
       drawItems(pctx, items, FONT);
       Object.assign(out.bird, {
-        items, labelScale: scale, boundaryImage: boundary.toDataURL('image/png'), labeled: new Set(picked), labeledGis: new Set(pickedGis),
+        items, labelScale: scale, boundaryImage: boundary.toDataURL('image/png'), labeled: new Set(picked), labeledGis: new Set(pickedGis), extended: picked.some(site => site.extension),
         total: picked.reduce((sum, site) => sum + (site.count || 0), 0), measured: picked.filter(site => site.count !== null).length,
       });
       return out.bird;

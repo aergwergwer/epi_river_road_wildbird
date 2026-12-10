@@ -11,6 +11,7 @@ import { createGisInput } from './gisInput.js';
 
 const $ = id => document.getElementById(id);
 const birdApi = createBirdApi();
+let riverLinks = {}; // 하천형 조사구역 → 하천구역 확장 대응표(data/nibr-river-links.json). 못 읽으면 확장 없이 진행
 let store = null, birdContext = null, busy = false, last = null, eeReady = null;
 
 const gisInput = createGisInput({
@@ -73,6 +74,7 @@ async function init() {
   for (const id of ['waterBackground', 'birdBackground']) for (const [value, info] of Object.entries(BACKGROUNDS)) $(id).append(new Option(info.label, value));
   $('waterBackground').value = 'Satellite'; // 하천·도로: 위성
   $('birdBackground').value = 'Base'; // 철새도래지: 일반지도
+  await fetch('data/nibr-river-links.json').then(r => (r.ok ? r.json() : { links: {} })).then(j => { riverLinks = j.links || {}; }).catch(() => {});
   const [manifest, bird] = await Promise.allSettled([
     fetch('assets/tiles/manifest.json').then(r => { if (!r.ok) throw new Error('assets/tiles/manifest.json'); return r.json(); }),
     connectBird(),
@@ -269,7 +271,7 @@ function buildTables() {
   const redrawBird = () => { b.relayout(selectedSites, selectedGis); birdCaption(); showPreviews(); };
   fillTable($('birdTable'), b.sites.map(s => ({
     item: s, name: s.name, kind: '철새도래지', distance: fmtDistance(s.distance),
-    note: (s.countUnknown ? '개체수 미확인(연결 실패)' : s.count === null ? `개체수 ${fmtCount(s.count)}` : `개체수 ${s.count.toLocaleString('ko-KR')}`) + (s.countNote ? ` · ${s.countNote}` : ''),
+    note: (s.countUnknown ? '개체수 미확인(연결 실패)' : s.count === null ? `개체수 ${fmtCount(s.count)}` : `개체수 ${s.count.toLocaleString('ko-KR')}`) + (s.countNote ? ` · ${s.countNote}` : '') + (s.extension ? ` · 하천구역 확장: ${s.extension.rivers.join('·')}(비조사 구간)` : ''),
     extra: s.gis.map(g => `${g.kind} ${g.count}건`).join(', '),
   })), selectedSites, on => { selectedSites = on; redrawBird(); });
   $('gisTable').hidden = !gisInput.points.length;
@@ -311,7 +313,7 @@ async function run() {
     const month = $('month').value;
     const data = await lookup({
       ...place, waterRadiusM: Number($('waterRadius').value), birdRadiusM: Number($('birdRadius').value), month,
-      store, birdApi, birdContext, gisPoints: gisInput.points, onStatus: text => setStatus(text),
+      store, birdApi, birdContext, gisPoints: gisInput.points, riverLinks, onStatus: text => setStatus(text),
     });
     const pointName = $('pointName').value.trim() || '조회 지점';
     const rendered = await renderSlides(data, {

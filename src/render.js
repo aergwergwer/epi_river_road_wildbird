@@ -108,8 +108,40 @@ export function drawWaterRoadScene(ctx, view, data, show = null) {
 }
 
 /** 슬라이드 2 지도: 철새 조사구역 경계(투명 캔버스에 그려 따로 올린다). boundaries는 GeoJSON Feature 배열. */
-export function drawBirdScene(ctx, view, { boundaries, highlight = new Set() }) {
+/**
+ * extensions: 하천형 조사구역을 같은 하천의 하천구역으로 넓힌 부분(river 피처 목록). scratch 캔버스에 그린 뒤
+ * 모든 조사구역(체크 여부와 무관)을 지워 '어떤 조사구역과도 겹치지 않게' 하고, 옅은 보라로 얹는다.
+ */
+export function drawBirdScene(ctx, view, { boundaries, highlight = new Set(), extensions = [], scratch = null }) {
   ctx.lineJoin = 'round';
+  if (extensions.length && scratch) {
+    const sctx = scratch.getContext('2d');
+    sctx.clearRect(0, 0, scratch.width, scratch.height);
+    sctx.lineJoin = 'round';
+    sctx.fillStyle = '#6b57d6';
+    sctx.strokeStyle = '#4b3bb3';
+    sctx.lineWidth = 3;
+    for (const feature of extensions) {
+      if (!intersects(feature.bbox, view)) continue;
+      for (const polygon of feature.polys) {
+        const px = polygon.map(ring => screenRing(view, ring.xy));
+        tracePolygon(sctx, px);
+        sctx.fill('evenodd');
+        polygon.forEach((ring, i) => strokeEdges(sctx, px[i], ring.art)); // 타일 경계로 잘린 가짜 변은 긋지 않는다
+      }
+    }
+    sctx.globalCompositeOperation = 'destination-out';
+    sctx.fillStyle = '#000';
+    for (const feature of boundaries) {
+      const polygons = feature.geometry.type === 'Polygon' ? [feature.geometry.coordinates] : feature.geometry.coordinates;
+      for (const polygon of polygons) { tracePolygon(sctx, polygon.map(ring => screenRing(view, Float64Array.from(ring.flatMap(p => [p[0], p[1]]))))); sctx.fill('evenodd'); }
+    }
+    sctx.globalCompositeOperation = 'source-over';
+    ctx.save();
+    ctx.globalAlpha = 0.32;
+    ctx.drawImage(scratch, 0, 0);
+    ctx.restore();
+  }
   for (const feature of boundaries) {
     const polygons = feature.geometry.type === 'Polygon' ? [feature.geometry.coordinates] : feature.geometry.coordinates;
     const listed = highlight.has(feature.id);
