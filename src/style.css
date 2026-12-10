@@ -110,3 +110,6 @@ footer { max-width: 1200px; margin: 0 auto; padding: 8px 24px 48px; color: var(-
   th, td { padding: 8px 6px; }
 }
 @media (prefers-reduced-motion: no-preference) { button, input, select, .candidate { transition: background-color .15s, border-color .15s; } }
+/* 철새도래지 표의 하천구역 확장 체크칸(도래지별) */
+label.ext-label { display: inline-flex; align-items: center; gap: 8px; font-weight: 400; font-size: inherit; cursor: pointer; }
+label.ext-label input.ext { width: 24px; height: 24px; margin: 0; flex: none; cursor: pointer; }

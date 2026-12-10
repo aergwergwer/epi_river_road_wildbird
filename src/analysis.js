@@ -1,3 +1,4 @@
+import { displayName } from './names.js';
 // 기준점 주변 하천·호수·도로 거리 계산(순수 함수).
 import { localProjector, closestOnSegment, originInRing, projectFlat, bboxNear, ringArea } from './geo.js';
 
@@ -46,7 +47,7 @@ export function measureWaters(features, lat, lon, radiusM) {
     if (!point || distance > radiusM) continue;
     const key = feature.kind === 'river' ? 'r:' + feature.code : 'l:' + feature.id;
     const row = {
-      key, kind: feature.kind, name: feature.name || '이름 미상',
+      key, kind: feature.kind, name: displayName(feature.name || '이름 미상'),
       grade: feature.kind === 'river' ? GRADE[feature.grade] || feature.grade : LAKE_GRADE,
       distance, inside, point: inverse(point[0], point[1]), area: feature.kind === 'lake' ? area : 0,
     };

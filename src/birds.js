@@ -1,3 +1,4 @@
+import { displayName } from './names.js';
 // 국립생물자원관 철새 동시센서스: 조사구역 경계 + 월별 개체수.
 import { measureBoundary } from './analysis.js';
 
@@ -90,7 +91,8 @@ export function surveySites(boundaries, areas, lat, lon, box) {
     const matches = byName.get(norm(name)) || (alias && byName.get(norm(alias.area))) || [];
     const area = matches.length === 1 ? matches[0] : null;
     sites.push({
-      id: feature.id, name, geometry, distance: Number.isFinite(found.distance) ? found.distance : null, inside: found.inside, point: anchor,
+      // name: 보여 줄 이름(미호천 → 미호강), areaName: 경계 자료의 원래 이름(연결·대응표용)
+      id: feature.id, name: displayName(name), areaName: name, geometry, distance: Number.isFinite(found.distance) ? found.distance : null, inside: found.inside, point: anchor,
       nibrId: area?.area_sno ?? null, count: null, countNote: area && alias ? alias.note : '',
       reason: area ? '선택 월 자료 없음' : matches.length ? '동명 조사지역 확인 필요' : '조사지역명 불일치',
     });

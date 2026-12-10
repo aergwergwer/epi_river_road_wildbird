@@ -651,13 +651,26 @@ test('하천 확장: 청주 기준 조회에서 미호천은 미호강 하천구
     lat: 36.642, lon: 127.489, waterRadiusM: 3000, birdRadiusM: 20000, month: '', store: riverStore(), birdApi: null,
     birdContext: { meta: { areas: [], dates: [] }, boundaries: boundariesAll, offline: '시험' }, riverLinks: riverLinkTable,
   });
-  const miho = data.sites.find(s => s.name === '미호천');
+  const miho = data.sites.find(s => s.areaName === '미호천');
+  assert.equal(miho.name, '미호강'); // 화면·슬라이드 이름은 미호강으로 통일
   assert.ok(miho.extension && miho.extension.features.length > 0);
   assert.deepEqual(miho.extension.rivers, ['미호강']);
   assert.ok(miho.extension.features.every(f => f.name === '미호강'));
   assert.ok(Math.abs(miho.distance - 6400) < 300, String(miho.distance)); // 거리는 조사구역까지(확장 구간 아님)
-  assert.ok(data.sites.filter(s => s.extension).every(s => riverLinkTable[s.name]));
+  assert.ok(data.sites.filter(s => s.extension).every(s => riverLinkTable[s.areaName]));
   const none = await lookupAll({ lat: 36.642, lon: 127.489, waterRadiusM: 3000, birdRadiusM: 20000, month: '', store: riverStore(), birdApi: null,
     birdContext: { meta: { areas: [], dates: [] }, boundaries: boundariesAll, offline: '시험' } });
   assert.ok(!none.sites.some(s => s.extension), '대응표가 없으면 확장 없이 진행');
+});
+
+test('이름 통일: 미호천은 슬라이드 1(하천)·2(철새)·대응표 연결과 무관하게 미호강으로 보인다', async () => {
+  const { displayName } = await import('../src/names.js');
+  assert.equal(displayName('미호천'), '미호강');
+  assert.equal(displayName('무심천'), '무심천');
+  const boundariesAll = JSON.parse(fs.readFileSync(new URL('../data/nibr-boundaries.json', import.meta.url)));
+  const sites = sitesOf(boundariesAll, realAreas, 36.642, 127.489, [127, 36.3, 128, 37]);
+  const miho = sites.find(s => s.areaName === '미호천');
+  assert.equal(miho.name, '미호강');
+  assert.equal(miho.nibrId, 60); // 개체수 연결은 원래 이름(미호천)으로
+  assert.ok(!sites.some(s => s.name === '미호천'));
 });

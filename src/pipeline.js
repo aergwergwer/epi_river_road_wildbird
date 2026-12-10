@@ -40,13 +40,13 @@ export async function lookup({ lat, lon, waterRadiusM, birdRadiusM, month, store
   const birdView = makeView({ lat, lon, radiusM: birdRadiusM, width: MAP2.width, height: MAP2.height, fill: RADIUS_FILL });
   const sites = surveySites(birdContext.boundaries, birdContext.meta.areas, lat, lon, birdView.bbox);
   // 하천형 조사구역은 같은 하천의 하천구역(지도 범위 안)으로 넓혀 그린다(data/nibr-river-links.json, 비조사 구간).
-  const linked = sites.filter(site => riverLinks[site.name]);
+  const linked = sites.filter(site => riverLinks[site.areaName]);
   if (linked.length) {
     const birdRivers = await store.load('rivers', birdView.bbox);
     for (const site of linked) {
-      const keys = new Set(riverLinks[site.name].map(link => link.key));
+      const keys = new Set(riverLinks[site.areaName].map(link => link.key));
       const features = birdRivers.filter(r => keys.has(riverKey(r.code)));
-      if (features.length) site.extension = { rivers: riverLinks[site.name].map(link => link.river), features };
+      if (features.length) site.extension = { rivers: riverLinks[site.areaName].map(link => link.river), features };
     }
   }
   // GIS 엑셀: 지도 범위의 지점은 묶어서 칸으로, 철새 권역(조사구역) 안의 지점은 구분별로 센다.
@@ -135,12 +135,14 @@ export async function renderSlides(data, { pointName, backgrounds, deps = {}, on
       baseImage: encode(base, backgrounds.bird.mode), countsError: data.countsError, allSites: data.sites,
     };
     // chosen: 지도에 올릴 조사구역 Set. 없으면 지도 범위의 전부.
-    out.bird.relayout = (chosen = null, chosenGis = null) => {
+    // chosenExt: 하천구역 확장을 그릴 조사구역 Set(없으면 확장이 있는 구역 전부).
+    out.bird.relayout = (chosen = null, chosenGis = null, chosenExt = null) => {
       const picked = chosen ? data.sites.filter(site => chosen.has(site)) : data.sites;
       const pickedGis = chosenGis ? data.gis.filter(group => chosenGis.has(group)) : data.gis;
+      const extendedSites = picked.filter(site => site.extension && (!chosenExt || chosenExt.has(site)));
       const bctx = boundary.getContext('2d');
       bctx.clearRect(0, 0, boundary.width, boundary.height);
-      drawBirdScene(bctx, view, { boundaries: data.boundaries, highlight: new Set(picked.map(site => site.id)), extensions: picked.flatMap(site => site.extension?.features || []), scratch });
+      drawBirdScene(bctx, view, { boundaries: data.boundaries, highlight: new Set(picked.map(site => site.id)), extensions: extendedSites.flatMap(site => site.extension.features), scratch });
       drawGisDots(bctx, view, pickedGis);
       const { items, scale } = layoutBirdSlide(view, { sites: [...picked, ...pickedGis], pointName });
       const pctx = preview.getContext('2d');
@@ -148,7 +150,7 @@ export async function renderSlides(data, { pointName, backgrounds, deps = {}, on
       pctx.drawImage(boundary, 0, 0);
       drawItems(pctx, items, FONT);
       Object.assign(out.bird, {
-        items, labelScale: scale, boundaryImage: boundary.toDataURL('image/png'), labeled: new Set(picked), labeledGis: new Set(pickedGis), extended: picked.some(site => site.extension),
+        items, labelScale: scale, boundaryImage: boundary.toDataURL('image/png'), labeled: new Set(picked), labeledGis: new Set(pickedGis), extended: extendedSites.length > 0, extendedSites: new Set(extendedSites),
         total: picked.reduce((sum, site) => sum + (site.count || 0), 0), measured: picked.filter(site => site.count !== null).length,
       });
       return out.bird;

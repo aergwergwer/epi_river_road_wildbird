@@ -179,8 +179,20 @@ try {
         if (wBefore === wAfter) throw new Error('하천 체크 변경이 미리보기에 반영되지 않았습니다.');
       }
     }
+    // 하천구역 확장 체크칸: 도래지별로 끄면 지도(미리보기)에서 그 확장만 빠진다.
+    const extCount = await cdp.evaluate(`document.querySelectorAll('#birdTable input.ext').length`);
+    if (extCount) {
+      const before = await cdp.evaluate(`document.getElementById('preview2').toDataURL('image/png').length`);
+      await cdp.evaluate(`document.querySelector('#birdTable input.ext').click()`);
+      const after = await cdp.evaluate(`document.getElementById('preview2').toDataURL('image/png').length`);
+      if (before === after) throw new Error('하천구역 확장 체크 해제가 지도에 반영되지 않았습니다.');
+      await cdp.evaluate(`document.querySelector('#birdTable input.ext').click()`);
+      const back = await cdp.evaluate(`document.getElementById('preview2').toDataURL('image/png').length`);
+      if (back !== before) throw new Error('확장 체크를 다시 켜면 원래 지도로 돌아와야 합니다.');
+      view.extBoxes = extCount;
+    }
     if (s.gis) {
-      const gisView = await cdp.evaluate(`({hidden:document.getElementById('gisTable').hidden, rows:[...document.querySelectorAll('#gisTable tbody tr')].map(r=>r.innerText.replace(/\\s+/g,' ')), extras:[...document.querySelectorAll('#birdTable tbody tr')].map(r=>r.cells[6]?.innerText||'').filter(Boolean)})`);
+      const gisView = await cdp.evaluate(`({hidden:document.getElementById('gisTable').hidden, rows:[...document.querySelectorAll('#gisTable tbody tr')].map(r=>r.innerText.replace(/\\s+/g,' ')), extras:[...document.querySelectorAll('#birdTable tbody tr')].map(r=>r.cells[7]?.innerText||'').filter(Boolean)})`);
       if (gisView.hidden || gisView.rows.length !== 5) throw new Error('GIS 표가 5행(엑셀 한 줄 = 한 행)이어야 합니다: ' + JSON.stringify(gisView));
       if (!gisView.extras.some(t => /25\/26 1건/.test(t))) throw new Error('권역 내 GIS 구분이 표에 나와야 합니다: ' + JSON.stringify(gisView.extras));
       view.gisView = gisView;

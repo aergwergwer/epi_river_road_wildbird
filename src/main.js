@@ -222,7 +222,23 @@ function fillTable(table, rows, checked, onChange) {
     boxes.push(box);
     tr.insertCell().append(box);
     tr.cells[0].className = 'chk';
-    for (const value of [i + 1, row.name, row.kind, row.distance, row.note || '', ...(row.extra !== undefined ? [row.extra] : [])]) tr.insertCell().textContent = value;
+    for (const value of [i + 1, row.name, row.kind, row.distance, row.note || '']) tr.insertCell().textContent = value;
+    if ('ext' in row) { // 철새도래지 표: 하천구역 확장 칸
+      const cell = tr.insertCell();
+      if (row.ext) {
+        const label = document.createElement('label');
+        const extBox = document.createElement('input');
+        extBox.type = 'checkbox';
+        extBox.className = 'ext';
+        extBox.checked = row.ext.checked;
+        extBox.setAttribute('aria-label', row.name + ' 하천구역 확장 표시');
+        extBox.onchange = () => row.ext.onChange(extBox.checked);
+        label.className = 'ext-label';
+        label.append(extBox, row.ext.label);
+        cell.append(label);
+      } else cell.textContent = '—';
+    }
+    if (row.extra !== undefined) tr.insertCell().textContent = row.extra;
   });
   if (!rows.length) {
     const cell = body.insertRow().insertCell();
@@ -267,11 +283,13 @@ function buildTables() {
   $('birdOff').hidden = !!b;
   $('birdOff').textContent = b ? '' : `슬라이드 2(철새도래지)는 만들지 않았습니다: ${last.data.birdSkipped} 국립생물자원관 연결이 돌아오면 다시 조회해 주세요.`;
   if (!b) { waterNotice(); return; }
-  let selectedSites = new Set(b.labeled), selectedGis = new Set(b.labeledGis);
-  const redrawBird = () => { b.relayout(selectedSites, selectedGis); birdCaption(); showPreviews(); };
+  let selectedSites = new Set(b.labeled), selectedGis = new Set(b.labeledGis), selectedExt = new Set(b.extendedSites);
+  const redrawBird = () => { b.relayout(selectedSites, selectedGis, selectedExt); birdCaption(); showPreviews(); };
   fillTable($('birdTable'), b.sites.map(s => ({
     item: s, name: s.name, kind: '철새도래지', distance: fmtDistance(s.distance),
-    note: (s.countUnknown ? '개체수 미확인(연결 실패)' : s.count === null ? `개체수 ${fmtCount(s.count)}` : `개체수 ${s.count.toLocaleString('ko-KR')}`) + (s.countNote ? ` · ${s.countNote}` : '') + (s.extension ? ` · 하천구역 확장: ${s.extension.rivers.join('·')}(비조사 구간)` : ''),
+    note: (s.countUnknown ? '개체수 미확인(연결 실패)' : s.count === null ? `개체수 ${fmtCount(s.count)}` : `개체수 ${s.count.toLocaleString('ko-KR')}`) + (s.countNote ? ` · ${s.countNote}` : ''),
+    // 하천구역 확장: 확장이 있는 도래지만 체크칸(기본 켜짐). 끄면 그 도래지의 옅은 보라 확장 구간만 지도에서 빠진다.
+    ext: s.extension ? { label: `${s.extension.rivers.join('·')}(비조사 구간)`, checked: selectedExt.has(s), onChange: on => { on ? selectedExt.add(s) : selectedExt.delete(s); redrawBird(); } } : null,
     extra: s.gis.map(g => `${g.kind} ${g.count}건`).join(', '),
   })), selectedSites, on => { selectedSites = on; redrawBird(); });
   $('gisTable').hidden = !gisInput.points.length;
