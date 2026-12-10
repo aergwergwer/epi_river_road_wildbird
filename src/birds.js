@@ -114,6 +114,14 @@ export function applyCounts(sites, countFeatures) {
 }
 
 /**
+ * 도래지에 보여 줄 거리: 하천구역 확장이 켜져 있으면 조사구역·확장 하천구역 중 가까운 쪽(extDistance), 아니면 조사구역까지.
+ * 표 순서·번호와 지도 칸 위치는 조사구역 기준 그대로 두고 거리 숫자만 바꾼다(사용자 결정, 2026-12-10).
+ */
+export function shownDistance(site, extendedSites) {
+  return site.extension && extendedSites?.has(site) && Number.isFinite(site.extDistance) ? Math.min(site.distance, site.extDistance) : site.distance;
+}
+
+/**
  * 선택한 조사구역의 개체수 합계 판정(지도·DOM 없이 계산). 자료 없음(null)을 0으로 더하지 않는다.
  * 반환: { selected, measured, missing, total(자료 있는 구역의 합, 자료가 하나도 없으면 null), state }
  * state: 'none'(선택 없음) · 'unknown'(모두 자료 없음) · 'partial'(일부만 자료) · 'complete'(전부 자료, 실제 0 포함)

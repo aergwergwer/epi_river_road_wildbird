@@ -1,4 +1,4 @@
-import { countSummaryText } from './birds.js';
+import { countSummaryText, shownDistance } from './birds.js';
 // PPTX 생성(16:9, 2장). 1장: 하천·도로(위성 등 전면 지도 + 거리·이름 말풍선), 2장: 철새도래지(일반지도 + 경계 + 이름·개체수 칸).
 // 지도 그림은 이미지, 말풍선·이름표·거리표는 PowerPoint에서 고칠 수 있는 도형이다.
 import { PPI, FACE, MAP2 } from './layout.js';
@@ -84,9 +84,9 @@ export async function buildReport(PptxGenJS, { meta, water, bird }) {
   s2.addText(`조사 ${bird.monthLabel} · WGS84 ${meta.lat.toFixed(4)}, ${meta.lon.toFixed(4)} · 반경 ${bird.radiusM / 1000}km${bird.extended ? ' · 옅은 보라: 같은 하천의 비조사 구간(하천구역)' : ''}${bird.extensionError ? ' · ※ 하천구역 확장 자료를 읽지 못함' : ''}${bird.birdOffline ? ' · ※ 국립생물자원관 연결 실패: 개체수 없음' : bird.countsError ? ' · ※ 개체수 조회 실패(자료 없음으로 표시)' : ''} · ${boundaryLabel(bird.boundaryInfo).short}`, { x: 0.1, y: 7.36, w: 7, h: 0.12, ...footer });
   s2.addText(`국립생물자원관 철새지리정보 · ${bird.credit || '배경 없음'}`, { x: 7.1, y: 7.36, w: 6.1, h: 0.12, align: 'right', ...footer });
   s2.addNotes(noteText(`${where} · 철새도래지 반경 ${bird.radiusM / 1000} km · 조사월 ${bird.monthLabel}`, [
-    ['철새도래지 — 지도 범위에 걸치는 조사구역 전체 (이름 · 경계까지 거리 · 개체수)', bird.allSites.map((s, i) => `${i + 1}. ${s.name} · ${fmtDistance(s.distance)}${s.countUnknown ? '' : ` · ${fmtCount(s.count)}${s.count === null && s.reason ? ` (${s.reason})` : ''}`}${s.countNote ? ` ※ ${s.countNote}` : ''}${bird.extendedSites?.has(s) ? ` ※ 하천구역 확장: ${s.extension.rivers.join('·')}(비조사 구간, 옅은 보라)` : ''}`)],
+    ['철새도래지 — 지도 범위에 걸치는 조사구역 전체 (이름 · 경계까지 거리 · 개체수)', bird.allSites.map((s, i) => `${i + 1}. ${s.name} · ${fmtDistance(shownDistance(s, bird.extendedSites))}${s.countUnknown ? '' : ` · ${fmtCount(s.count)}${s.count === null && s.reason ? ` (${s.reason})` : ''}`}${s.countNote ? ` ※ ${s.countNote}` : ''}${bird.extendedSites?.has(s) ? ` ※ 하천구역 확장: ${s.extension.rivers.join('·')}(비조사 구간, 옅은 보라)` : ''}`)],
     ...(bird.allGis?.length ? [['GIS 엑셀 지점 — 지도 범위 (이름 · 구분 · 기준점까지 거리 · 날짜)', bird.allGis.map((g, i) => `${i + 1}. ${g.name} · ${g.kinds.join(', ')} · ${fmtDistance(g.distance)}${g.dates ? ` · ${g.dates}` : ''}`)]] : []),
-    ['출처', ['조사구역·경계·월별 개체수: 국립생물자원관 철새지리정보 동시센서스 (https://species.nibr.go.kr/bird/home/geo/index.do)', '거리는 조사구역 경계까지의 최단 직선거리이며 구역 안이면 0입니다. 조사지역명이 일치하지 않는 구역은 개체수를 자료 없음으로 표시합니다.',
+    ['출처', ['조사구역·경계·월별 개체수: 국립생물자원관 철새지리정보 동시센서스 (https://species.nibr.go.kr/bird/home/geo/index.do)', '거리는 조사구역 경계까지의 최단 직선거리이며 구역 안이면 0입니다. 하천구역 확장을 켠 도래지는 조사구역과 확장 하천구역 중 가까운 곳까지의 거리입니다(목록 순서는 조사구역 거리순). 조사지역명이 일치하지 않는 구역은 개체수를 자료 없음으로 표시합니다.',
       `기준 시점 구분 — 개체수 조사월: ${bird.monthLabel} · ${boundaryLabel(bird.boundaryInfo).detail}${bird.boundaryInfo?.source ? ' 출처: ' + bird.boundaryInfo.source : ''} · 보고서 생성 시각: ${bird.generatedAt || '미확인'}`,
       ...(bird.extensionError ? [`하천구역 확장 자료(하천 타일)를 읽지 못해 확장 없이 만들었습니다(${bird.extensionError}). 조사구역·거리·개체수에는 영향이 없습니다.`] : []),
       bird.birdOffline ? `국립생물자원관에 연결하지 못해 조사월·개체수 없이 저장된 조사구역 경계만으로 만들었습니다(${bird.birdOffline}).` : bird.countsError ? `개체수 조회에 실패해 모든 구역을 자료 없음으로 표시했습니다(${bird.countsError}). 합계는 의미가 없습니다.` : countSummaryText(bird.summary)]],

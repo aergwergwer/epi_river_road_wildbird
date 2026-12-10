@@ -2,8 +2,8 @@
 import { inKorea } from './geo.js';
 import { makeView } from './view.js';
 import { measureWaters, measureRoads } from './analysis.js';
-import { surveySites, applyCounts, monthText, riverKey, summarizeCounts } from './birds.js';
-import { gisEntries, gisInside } from './gis.js';
+import { surveySites, applyCounts, monthText, riverKey, summarizeCounts, shownDistance } from './birds.js';
+import { gisEntries, gisInside, pointInGeometry, haversine } from './gis.js';
 import { drawBackground } from './basemap.js';
 import { MAP1, MAP2, RADIUS_FILL, layoutWaterSlide, layoutBirdSlide, drawItems } from './layout.js';
 import { FONT, drawWaterRoadScene, drawBirdScene, drawGisDots } from './render.js';
@@ -22,6 +22,27 @@ export function parseCoordinate(latText, lonText) {
 export function boundaryInfo(boundaries) {
   const at = typeof boundaries?.retrievedAt === 'string' && !Number.isNaN(Date.parse(boundaries.retrievedAt)) ? boundaries.retrievedAt : '';
   return { snapshot: boundaries?.snapshot === true ? true : boundaries?.snapshot === false ? false : null, retrievedAt: at, source: typeof boundaries?.source === 'string' ? boundaries.source : '' };
+}
+
+/**
+ * 기준점 → 확장 하천구역의 가장 가까운 거리(m). 하천구역 안이면 0.
+ * 확장 구간은 다른 조사구역과 겹치지 않게 그리므로, 가장 가까운 점이 다른 조사구역 안에 떨어지면 그 점은 쓰지 않고
+ * 다른 조사구역 밖에 있는 하천구역 꼭짓점 중 가장 가까운 것으로 잰다(꼭짓점 간격만큼의 오차).
+ */
+export function extensionDistance(features, lat, lon, otherSites) {
+  const insideOther = (x, y) => otherSites.some(o => pointInGeometry(o.geometry, x, y));
+  const [exact] = measureWaters(features, lat, lon, Infinity).sort((a, b) => a.distance - b.distance);
+  if (!exact) return Infinity;
+  if (!insideOther(exact.point[0], exact.point[1])) return exact.distance;
+  let best = Infinity;
+  for (const feature of features) for (const polygon of feature.polys) for (const ring of polygon) {
+    for (let i = 0; i < ring.xy.length; i += 2) {
+      const x = ring.xy[i], y = ring.xy[i + 1];
+      const d = haversine(lat, lon, y, x);
+      if (d < best && !insideOther(x, y)) best = d;
+    }
+  }
+  return best;
 }
 
 export async function lookup({ lat, lon, waterRadiusM, birdRadiusM, month, store, birdApi, birdContext, gisPoints = [], riverLinks = {}, onStatus = () => {} }) {
@@ -49,7 +70,9 @@ export async function lookup({ lat, lon, waterRadiusM, birdRadiusM, month, store
     for (const site of extensionError ? [] : linked) {
       const keys = new Set(riverLinks[site.areaName].map(link => link.key));
       const features = birdRivers.filter(r => keys.has(riverKey(r.code)));
-      if (features.length) site.extension = { rivers: riverLinks[site.areaName].map(link => link.river), features };
+      if (!features.length) continue;
+      site.extension = { rivers: riverLinks[site.areaName].map(link => link.river), features };
+      site.extDistance = extensionDistance(features, lat, lon, sites.filter(other => other !== site));
     }
   }
   // GIS 엑셀: 지도 범위의 지점은 한 줄에 칸 하나로(gisEntries), 철새 권역(조사구역) 안의 지점은 구분별로 센다.
@@ -140,6 +163,7 @@ export async function renderSlides(data, { pointName, backgrounds, deps = {}, on
     // chosen: 지도에 올릴 조사구역 Set. 없으면 지도 범위의 전부.
     // chosenExt: 하천구역 확장을 그릴 조사구역 Set(없으면 확장이 있는 구역 전부).
     out.bird.relayout = (chosen = null, chosenGis = null, chosenExt = null) => {
+      const effective = chosenExt || new Set(data.sites.filter(site => site.extension));
       const picked = chosen ? data.sites.filter(site => chosen.has(site)) : data.sites;
       const pickedGis = chosenGis ? data.gis.filter(group => chosenGis.has(group)) : data.gis;
       const extendedSites = picked.filter(site => site.extension && (!chosenExt || chosenExt.has(site)));
@@ -147,7 +171,9 @@ export async function renderSlides(data, { pointName, backgrounds, deps = {}, on
       bctx.clearRect(0, 0, boundary.width, boundary.height);
       drawBirdScene(bctx, view, { boundaries: data.boundaries, highlight: new Set(picked.map(site => site.id)), extensions: extendedSites.flatMap(site => site.extension.features), scratch });
       drawGisDots(bctx, view, pickedGis);
-      const { items } = layoutBirdSlide(view, { sites: [...picked, ...pickedGis], pointName });
+      // 칸의 거리 숫자만 확장 반영(칸 위치는 조사구역 기준 site.point 그대로)
+      const labelSites = picked.map(site => (shownDistance(site, effective) === site.distance ? site : { ...site, distance: shownDistance(site, effective) }));
+      const { items } = layoutBirdSlide(view, { sites: [...labelSites, ...pickedGis], pointName });
       const pctx = preview.getContext('2d');
       pctx.drawImage(base, 0, 0);
       pctx.drawImage(boundary, 0, 0);

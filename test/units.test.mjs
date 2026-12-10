@@ -710,3 +710,19 @@ test('FUNC-03: 하천 확장 자료(하천 타일) 읽기만 실패하면 조회
   assert.equal(ok.extensionError, null);
   assert.ok(ok.sites.some(s => s.extension));
 });
+
+test('하천 확장 거리: 확장을 켜면 조사구역·하천구역 중 가까운 거리, 끄면 조사구역 거리(순서·번호는 그대로)', async () => {
+  const { shownDistance } = await import('../src/birds.js');
+  const boundariesAll = JSON.parse(fs.readFileSync(new URL('../data/nibr-boundaries.json', import.meta.url)));
+  // 진천(미호강 상류 쪽): 미호천 조사구역은 18km 남짓이지만 미호강 하천구역은 훨씬 가깝다
+  const data = await lookupAll({ lat: 36.855, lon: 127.435, waterRadiusM: 3000, birdRadiusM: 20000, month: '', store: riverStore(), birdApi: null,
+    birdContext: { meta: { areas: [], dates: [] }, boundaries: boundariesAll, offline: '시험' }, riverLinks: riverLinkTable });
+  const miho = data.sites.find(s => s.areaName === '미호천');
+  assert.ok(miho.distance > 15000, String(miho.distance));
+  assert.ok(miho.extDistance < 5000, String(miho.extDistance)); // 약 4.3km
+  assert.equal(shownDistance(miho, new Set([miho])), miho.extDistance);
+  assert.equal(shownDistance(miho, new Set()), miho.distance);
+  const order = data.sites.map(s => s.id);
+  assert.deepEqual([...data.sites].sort((a, b) => a.distance - b.distance).map(s => s.id), order); // 순서는 조사구역 거리순
+  for (const s of data.sites.filter(x => x.extension)) assert.ok(Number.isFinite(s.extDistance), s.name);
+});
