@@ -6,7 +6,7 @@ import { parseCoordinate } from '../src/pipeline.js';
 import { surveySites, applyCounts, norm, viewportAnchor } from '../src/birds.js';
 import { searchVworld, searchNominatim, searchAddress } from '../src/geocode.js';
 import { textWidth } from '../src/render.js';
-import { MAP1, MAP2, RADIUS_FILL, SIGN, layoutWaterSlide, layoutBirdSlide, kmText, meterText, roadLabel } from '../src/layout.js';
+import { MAP1, MAP2, RADIUS_FILL, SIGN, layoutWaterSlide, layoutBirdSlide, kmText, meterText } from '../src/layout.js';
 import { routeName } from '../src/analysis.js';
 import { makeView } from '../src/view.js';
 import { tilePlan, tileUrls, MAX_TILES } from '../src/basemap.js';
@@ -115,7 +115,7 @@ const insideMap = (item, map) => item.x >= 0 && item.y >= 0 && item.x + item.w <
 
 test('도로 이름: 국도 16번 형식', () => {
   assert.equal(routeName({ kind: '국도', number: 16 }), '국도 16번');
-  assert.equal(roadLabel({ kind: '지방도', number: 820 }), '지방도 820번');
+  assert.equal(routeName({ kind: '지방도', number: 820 }), '지방도 820번'); // 도로 이름 규칙은 한 곳(routeName)
 });
 
 test('국도와 지방도 표지는 모양·색이 다르다', () => {
@@ -673,4 +673,40 @@ test('이름 통일: 미호천은 슬라이드 1(하천)·2(철새)·대응표 �
   assert.equal(miho.name, '미호강');
   assert.equal(miho.nibrId, 60); // 개체수 연결은 원래 이름(미호천)으로
   assert.ok(!sites.some(s => s.name === '미호천'));
+});
+
+// ───────── 선택 기능·코드 품질 리뷰(2026-12-10) ─────────
+import { summarizeCounts, countSummaryText } from '../src/birds.js';
+
+test('FUNC-01: 합계 판정 — 미확인은 0으로 더하지 않고, 부분합·실제 0·선택 없음을 구분한다(지도 없이 계산)', () => {
+  const site = count => ({ count });
+  assert.deepEqual(summarizeCounts([]), { selected: 0, measured: 0, missing: 0, total: null, state: 'none' });
+  const unknown = summarizeCounts([site(null)]);
+  assert.equal(unknown.state, 'unknown'); assert.equal(unknown.total, null);
+  assert.match(countSummaryText(unknown), /미확인/); assert.doesNotMatch(countSummaryText(unknown), /0개체/);
+  const partial = summarizeCounts([site(100), site(null), site(25)]);
+  assert.deepEqual([partial.state, partial.total, partial.measured, partial.selected], ['partial', 125, 2, 3]);
+  assert.equal(countSummaryText(partial), '자료 있는 2/3곳 부분합 125개체');
+  const zero = summarizeCounts([site(0), site(0)]);
+  assert.deepEqual([zero.state, zero.total], ['complete', 0]);
+  assert.match(countSummaryText(zero), /합계 0개체/);
+  assert.equal(countSummaryText(summarizeCounts([])), '선택한 구역 없음');
+});
+
+test('FUNC-03: 하천 확장 자료(하천 타일) 읽기만 실패하면 조회는 계속되고 확장 실패만 기록된다', async () => {
+  const boundariesAll = JSON.parse(fs.readFileSync(new URL('../data/nibr-boundaries.json', import.meta.url)));
+  const real = riverStore();
+  let riverCalls = 0;
+  const flaky = { load: (layer, bbox) => (layer === 'rivers' && ++riverCalls > 1 ? Promise.reject(new Error('확장 영역 타일 읽기 실패')) : real.load(layer, bbox)) };
+  const args = { lat: 36.642, lon: 127.489, waterRadiusM: 3000, birdRadiusM: 20000, month: '', birdApi: null,
+    birdContext: { meta: { areas: [], dates: [] }, boundaries: boundariesAll, offline: '시험' }, riverLinks: riverLinkTable };
+  const ok = await lookupAll({ ...args, store: real });
+  const failed = await lookupAll({ ...args, store: flaky });
+  assert.equal(failed.extensionError, '확장 영역 타일 읽기 실패');
+  assert.ok(!failed.sites.some(s => s.extension));
+  assert.equal(failed.sites.length, ok.sites.length);
+  assert.deepEqual(failed.sites.map(s => [s.name, s.distance]), ok.sites.map(s => [s.name, s.distance]));
+  assert.equal(failed.waters.length, ok.waters.length);
+  assert.equal(ok.extensionError, null);
+  assert.ok(ok.sites.some(s => s.extension));
 });

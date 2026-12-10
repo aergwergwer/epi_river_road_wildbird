@@ -2,7 +2,7 @@
 import { inKorea } from './geo.js';
 import { makeView } from './view.js';
 import { measureWaters, measureRoads } from './analysis.js';
-import { surveySites, applyCounts, monthText, riverKey } from './birds.js';
+import { surveySites, applyCounts, monthText, riverKey, summarizeCounts } from './birds.js';
 import { gisEntries, gisInside } from './gis.js';
 import { drawBackground } from './basemap.js';
 import { MAP1, MAP2, RADIUS_FILL, layoutWaterSlide, layoutBirdSlide, drawItems } from './layout.js';
@@ -41,15 +41,18 @@ export async function lookup({ lat, lon, waterRadiusM, birdRadiusM, month, store
   const sites = surveySites(birdContext.boundaries, birdContext.meta.areas, lat, lon, birdView.bbox);
   // 하천형 조사구역은 같은 하천의 하천구역(지도 범위 안)으로 넓혀 그린다(data/nibr-river-links.json, 비조사 구간).
   const linked = sites.filter(site => riverLinks[site.areaName]);
+  let extensionError = null;
+  let birdRivers = [];
   if (linked.length) {
-    const birdRivers = await store.load('rivers', birdView.bbox);
-    for (const site of linked) {
+    // 확장은 덧붙이는 표시일 뿐이라, 하천 자료를 못 읽어도 조사구역·거리·개체수는 그대로 진행한다.
+    try { birdRivers = await store.load('rivers', birdView.bbox); } catch (error) { extensionError = error.message; }
+    for (const site of extensionError ? [] : linked) {
       const keys = new Set(riverLinks[site.areaName].map(link => link.key));
       const features = birdRivers.filter(r => keys.has(riverKey(r.code)));
       if (features.length) site.extension = { rivers: riverLinks[site.areaName].map(link => link.river), features };
     }
   }
-  // GIS 엑셀: 지도 범위의 지점은 묶어서 칸으로, 철새 권역(조사구역) 안의 지점은 구분별로 센다.
+  // GIS 엑셀: 지도 범위의 지점은 한 줄에 칸 하나로(gisEntries), 철새 권역(조사구역) 안의 지점은 구분별로 센다.
   const gis = gisEntries(gisPoints, lat, lon, birdView.bbox);
   for (const site of sites) site.gis = gisPoints.length ? gisInside(site.geometry, gisPoints) : [];
   const ids = sites.filter(s => s.nibrId).map(s => s.nibrId);
@@ -59,7 +62,7 @@ export async function lookup({ lat, lon, waterRadiusM, birdRadiusM, month, store
     // 개체수 조회가 실패해도 경계·거리는 보여 준다. 호출자가 경고를 띄운다.
     try { applyCounts(sites, await birdApi.counts(ids, month)); } catch (error) { countsError = error.message; }
   }
-  return { ...base, birdOffline: offline, sites, gis, countsError, boundaries: birdContext.boundaries.features, boundaryInfo: boundaryInfo(birdContext.boundaries) };
+  return { ...base, birdOffline: offline, sites, gis, countsError, extensionError, boundaries: birdContext.boundaries.features, boundaryInfo: boundaryInfo(birdContext.boundaries) };
 }
 
 export function newCanvas(size, createCanvas = () => document.createElement('canvas')) {
@@ -114,7 +117,7 @@ export async function renderSlides(data, { pointName, backgrounds, deps = {}, on
       const pctx = preview.getContext('2d');
       pctx.drawImage(final, 0, 0);
       drawItems(pctx, items, FONT);
-      Object.assign(out.water, { image: encode(final, backgrounds.water.mode), items, labeled: new Set(shownWaters), signed: new Set(shownRoutes), unplacedWaters, unplacedRoutes });
+      Object.assign(out.water, { image: encode(final, backgrounds.water.mode), items, selectedWaters: new Set(shownWaters), selectedRoutes: new Set(shownRoutes), unplacedWaters, unplacedRoutes }); // 선택(지도에 그림)과 표지 배치 실패를 이름으로 구분
       return out.water;
     };
     out.water.relayout();
@@ -131,7 +134,7 @@ export async function renderSlides(data, { pointName, backgrounds, deps = {}, on
     const scratch = deps.canvas4 || newCanvas(MAP2);
     const preview = deps.preview2 || newCanvas(MAP2);
     out.bird = {
-      radiusM: data.birdRadiusM, monthLabel: data.birdOffline ? '미확인' : monthText(data.month), birdOffline: data.birdOffline, sites: data.sites, credit, preview, gis: data.gis, allGis: data.gis, boundaryInfo: data.boundaryInfo, generatedAt: data.generatedAt,
+      radiusM: data.birdRadiusM, monthLabel: data.birdOffline ? '미확인' : monthText(data.month), birdOffline: data.birdOffline, extensionError: data.extensionError, sites: data.sites, credit, preview, gis: data.gis, allGis: data.gis, boundaryInfo: data.boundaryInfo, generatedAt: data.generatedAt,
       baseImage: encode(base, backgrounds.bird.mode), countsError: data.countsError, allSites: data.sites,
     };
     // chosen: 지도에 올릴 조사구역 Set. 없으면 지도 범위의 전부.
@@ -144,14 +147,14 @@ export async function renderSlides(data, { pointName, backgrounds, deps = {}, on
       bctx.clearRect(0, 0, boundary.width, boundary.height);
       drawBirdScene(bctx, view, { boundaries: data.boundaries, highlight: new Set(picked.map(site => site.id)), extensions: extendedSites.flatMap(site => site.extension.features), scratch });
       drawGisDots(bctx, view, pickedGis);
-      const { items, scale } = layoutBirdSlide(view, { sites: [...picked, ...pickedGis], pointName });
+      const { items } = layoutBirdSlide(view, { sites: [...picked, ...pickedGis], pointName });
       const pctx = preview.getContext('2d');
       pctx.drawImage(base, 0, 0);
       pctx.drawImage(boundary, 0, 0);
       drawItems(pctx, items, FONT);
       Object.assign(out.bird, {
-        items, labelScale: scale, boundaryImage: boundary.toDataURL('image/png'), labeled: new Set(picked), labeledGis: new Set(pickedGis), extended: extendedSites.length > 0, extendedSites: new Set(extendedSites),
-        total: picked.reduce((sum, site) => sum + (site.count || 0), 0), measured: picked.filter(site => site.count !== null).length,
+        items, boundaryImage: boundary.toDataURL('image/png'), labeled: new Set(picked), labeledGis: new Set(pickedGis), extended: extendedSites.length > 0, extendedSites: new Set(extendedSites),
+        summary: summarizeCounts(picked), // 합계 판정은 렌더링과 무관한 순수 함수
       });
       return out.bird;
     };

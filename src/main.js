@@ -1,11 +1,11 @@
 // 화면 연결: 입력 → 조회 → 미리보기 → PPTX 저장.
 import { TileStore } from './tiles.js';
-import { createBirdApi, monthText } from './birds.js';
+import { createBirdApi, monthText, countSummaryText } from './birds.js';
 import { searchAddress, cleanKey } from './geocode.js';
 import { BACKGROUNDS, loadEarthEngineLibrary, loadSentinel } from './basemap.js';
 import { lookup, renderSlides, parseCoordinate } from './pipeline.js';
 import { buildReport, fmtDistance, fmtCount, boundaryLabel } from './report.js';
-import { roadLabel as roadName } from './layout.js';
+import { routeName as roadName } from './analysis.js';
 import { readXlsx, parseGis } from './gis.js';
 import { createGisInput } from './gisInput.js';
 
@@ -29,7 +29,7 @@ const gisInput = createGisInput({
   },
 });
 const loadGis = file => gisInput.load(file);
-let address = { items: [], page: 1, pages: 0, query: null };
+let address = { items: [], page: 1, pages: 0 };
 
 function setStatus(text, kind = '') {
   const el = $('status');
@@ -172,6 +172,8 @@ async function findAddress(page = 1) {
 }
 
 // ---- Earth Engine (Sentinel-2) ----
+let eeJob = 0; // 연결 요청 번호(GIS 업로드와 같은 방식)
+const STALE = new Error('stale');
 function connectEarthEngine() {
   const project = $('eeProject').value.trim(), client = $('eeClient').value.trim();
   const status = $('eeStatus');
@@ -180,8 +182,11 @@ function connectEarthEngine() {
     return;
   }
   eeReady = null;
+  const job = ++eeJob; // 설정 변경·재시도 뒤 늦게 끝난 이전 연결이 현재 상태를 덮어쓰지 않게 한다
+  const current = () => job === eeJob;
   status.textContent = 'Earth Engine 라이브러리를 불러오는 중…';
   loadEarthEngineLibrary().then(({ local }) => new Promise((resolve, reject) => {
+    if (!current()) return reject(STALE);
     status.textContent = 'Google 로그인 창에서 연결을 완료해 주세요.' + (local ? '' : ' (고정되지 않은 외부 스크립트를 사용 중입니다. vendor/ee_api_js.js를 두면 그 파일을 씁니다.)');
     const timer = setTimeout(() => reject(new Error('로그인이 완료되지 않았습니다. 팝업과 승인된 JavaScript 원본을 확인해 주세요.')), 120000);
     const fail = error => { clearTimeout(timer); reject(new Error(error?.message || String(error || 'OAuth 설정을 확인해 주세요.'))); };
@@ -189,9 +194,10 @@ function connectEarthEngine() {
       ee.data.authenticateViaOauth(client, () => ee.initialize(null, null, () => { clearTimeout(timer); resolve(); }, fail, null, project), fail);
     } catch (error) { fail(error); }
   })).then(() => {
+    if (!current()) return;
     eeReady = { project, client };
     status.textContent = 'Earth Engine에 연결되었습니다.';
-  }).catch(error => { status.textContent = 'Google 연결 실패 · ' + error.message; });
+  }).catch(error => { if (current() && error !== STALE) status.textContent = 'Google 연결 실패 · ' + error.message; });
 }
 
 // ---- 조회와 미리보기 ----
@@ -262,12 +268,12 @@ function showPreviews() {
 
 function birdCaption() {
   const b = last.rendered.bird;
-  $('birdTable').querySelector('caption').firstChild.textContent = (b.birdOffline ? '철새도래지 · 국립생물자원관 연결 실패 · 개체수 미확인(저장된 경계) ' : b.countsError ? `철새도래지 · ${b.monthLabel} · 개체수 조회 실패 ` : `철새도래지 · ${b.monthLabel} · 표시 구역 합계 ${b.total.toLocaleString('ko-KR')}개체 `);
+  $('birdTable').querySelector('caption').firstChild.textContent = (b.birdOffline ? '철새도래지 · 국립생물자원관 연결 실패 · 개체수 미확인(저장된 경계) ' : b.countsError ? `철새도래지 · ${b.monthLabel} · 개체수 조회 실패 ` : `철새도래지 · ${b.monthLabel} · 표시 구역 ${countSummaryText(b.summary)} `);
 }
 
 function buildTables() {
   const { rendered } = last, w = rendered.water, b = rendered.bird;
-  const selected = { waters: new Set(w.labeled), routes: new Set(w.signed) };
+  const selected = { waters: new Set(w.selectedWaters), routes: new Set(w.selectedRoutes) };
   const redrawWater = () => { w.relayout(selected); showPreviews(); waterNotice(); };
   const waterNotice = () => {
     const names = [...w.unplacedWaters.map(r => r.name), ...w.unplacedRoutes.map(r => roadName(r))];
@@ -295,7 +301,7 @@ function buildTables() {
   $('gisTable').hidden = !gisInput.points.length;
   fillTable($('gisTable'), b.gis.map(g => ({
     item: g, name: g.name, kind: g.kinds.join(', '), distance: fmtDistance(g.distance),
-    note: [g.count > 1 ? `${g.count}건` : '', g.dates].filter(Boolean).join(' · '),
+    note: g.dates,
   })), selectedGis, on => { selectedGis = on; redrawBird(); });
   waterNotice();
   birdCaption();
@@ -349,8 +355,9 @@ async function run() {
     }
     const notes = [`하천·호수 ${data.waters.length}건, 국도·지방도 ${data.routes.length}개 노선, 철새 조사구역 ${data.sites.length}곳${gisInput.points.length ? `, GIS 지점 ${data.gis.length}곳(지도 범위)` : ''}을 찾았습니다.`];
     if (data.birdOffline) notes.push(`국립생물자원관에 연결하지 못해(${data.birdOffline}) 철새도래지는 저장된 조사구역 경계로 만들고 개체수는 비워 두었습니다.`);
+    if (data.extensionError) notes.push(`하천구역 확장 자료를 읽지 못해 확장 없이 표시했습니다(${data.extensionError}). 조사구역·거리·개체수는 그대로입니다.`);
     if (data.countsError) notes.push('철새 개체수를 가져오지 못해 "자료 없음"으로 표시했습니다: ' + data.countsError);
-    setStatus(notes.join(' '), data.countsError || data.birdOffline ? 'warn' : '');
+    setStatus(notes.join(' '), data.countsError || data.birdOffline || data.extensionError ? 'warn' : '');
   } catch (error) {
     last = null;
     setStatus('조회에 실패했습니다. ' + error.message, 'error');
@@ -398,6 +405,6 @@ for (const id of ['waterBackground', 'birdBackground']) {
   };
 }
 for (const id of ['pointName', 'lat', 'lon', 'waterRadius', 'birdRadius', 'month', 'vworldKey']) $(id).addEventListener('input', invalidate);
-for (const id of ['eeProject', 'eeClient']) $(id).addEventListener('input', () => { eeReady = null; $('eeStatus').textContent = '설정이 바뀌었습니다. Google 로그인으로 다시 연결해 주세요.'; });
+for (const id of ['eeProject', 'eeClient']) $(id).addEventListener('input', () => { eeJob++; eeReady = null; $('eeStatus').textContent = '설정이 바뀌었습니다. Google 로그인으로 다시 연결해 주세요.'; });
 
 init().catch(error => setStatus('초기화에 실패했습니다. ' + error.message, 'error'));

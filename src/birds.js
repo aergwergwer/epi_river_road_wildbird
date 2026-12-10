@@ -113,6 +113,27 @@ export function applyCounts(sites, countFeatures) {
   return sites;
 }
 
+/**
+ * 선택한 조사구역의 개체수 합계 판정(지도·DOM 없이 계산). 자료 없음(null)을 0으로 더하지 않는다.
+ * 반환: { selected, measured, missing, total(자료 있는 구역의 합, 자료가 하나도 없으면 null), state }
+ * state: 'none'(선택 없음) · 'unknown'(모두 자료 없음) · 'partial'(일부만 자료) · 'complete'(전부 자료, 실제 0 포함)
+ */
+export function summarizeCounts(sites) {
+  const measured = sites.filter(site => Number.isFinite(site.count));
+  const total = measured.length ? measured.reduce((sum, site) => sum + site.count, 0) : null;
+  const state = !sites.length ? 'none' : !measured.length ? 'unknown' : measured.length < sites.length ? 'partial' : 'complete';
+  return { selected: sites.length, measured: measured.length, missing: sites.length - measured.length, total, state };
+}
+
+/** 합계 문구(화면 제목·PPTX 노트 공통). */
+export function countSummaryText(summary) {
+  const n = value => value.toLocaleString('ko-KR');
+  if (summary.state === 'none') return '선택한 구역 없음';
+  if (summary.state === 'unknown') return `합계 미확인(선택 ${summary.selected}곳 모두 자료 없음)`;
+  if (summary.state === 'partial') return `자료 있는 ${summary.measured}/${summary.selected}곳 부분합 ${n(summary.total)}개체`;
+  return `합계 ${n(summary.total)}개체(${summary.selected}곳 모두 자료 있음)`;
+}
+
 /** 서버 API 호출. fetchImpl은 테스트에서 바꿔 끼운다. */
 export function createBirdApi(fetchImpl = globalThis.fetch.bind(globalThis)) {
   const json = async url => {

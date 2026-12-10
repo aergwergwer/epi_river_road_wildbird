@@ -1,3 +1,4 @@
+import { routeName } from './analysis.js';
 // 슬라이드 위에 올릴 말풍선·표지의 배치(순수 함수). 화면 미리보기와 PPTX가 같은 목록을 쓴다.
 // 좌표는 지도 캔버스 픽셀(왼쪽 위 기준, 144px = 1인치). 슬라이드는 13.333 x 7.5 인치다.
 import { textWidth } from './render.js';
@@ -17,7 +18,6 @@ const units = text => [...String(text)].reduce((n, c) => n + (/[ᄀ-￿]/.test(c
 
 export const kmText = meters => (!Number.isFinite(meters) ? '경계 미확인' : meters === 0 ? '0km' : meters < 50 ? '<0.1km' : (meters / 1000).toFixed(1) + 'km');
 export const meterText = row => (row.inside ? '구역 안' : row.distance < 1000 ? Math.round(row.distance) + ' m' : (row.distance / 1000).toFixed(1) + ' km');
-export const roadLabel = route => `${route.kind} ${route.number}번`;
 
 // ---- 슬라이드 1: 하천·도로 ----
 const BANDS = [1000, 1500, 3000, 5000];
@@ -80,14 +80,14 @@ export function layoutWaterSlide(view, { waters, routes, pointName, credit, maxR
     signs.push(sign);
     // 번호 표지도 PPTX 도형(편집·이동 가능)으로 올린다. 지도 이미지에는 굽지 않는다.
     items.push({
-      name: `${roadLabel(route)} 번호 표지`, shape: spec.ellipse ? 'ellipse' : 'roundRect', ...box,
+      name: `${routeName(route)} 번호 표지`, shape: spec.ellipse ? 'ellipse' : 'roundRect', ...box,
       fill: spec.fill.slice(1).toUpperCase(), line: { color: spec.edge.slice(1).toUpperCase(), pt: 1.5 },
       text: String(route.number), color: spec.ink.slice(1).toUpperCase(), pt: 16, bold: true, face: FACE,
     });
     placedSigns.push({ sign, route });
   }
   for (const { sign, route } of placedSigns) {
-    const text = roadLabel(route), w = textWidth(text, 40) + 44, h = 68;
+    const text = routeName(route), w = textWidth(text, 40) + 44, h = 68;
     const g = 14;
     const options = [
       [sign.x + sign.w + g, sign.y + sign.h / 2 - h / 2], [sign.x - g - w, sign.y + sign.h / 2 - h / 2],
@@ -100,7 +100,7 @@ export function layoutWaterSlide(view, { waters, routes, pointName, credit, maxR
   }
 
   // 하천·호수 말풍선: 거리(노랑) + 이름(하늘색).
-  const counts = new Map(), shown = new Set(), withBubble = new Set(), bubbled = [];
+  const counts = new Map(), shown = new Set(), bubbled = [];
   const gaps = [12, 35, 65, 100, 145].map(g => g * 1.5);
   const dirs = [[1, 0], [-1, 0], [0, -1], [0, 1], [1, -1], [-1, -1], [1, 1], [-1, 1]];
   const pool = chosenWaters ? waters.filter(r => chosenWaters.has(r)) : waters;
@@ -125,7 +125,6 @@ export function layoutWaterSlide(view, { waters, routes, pointName, credit, maxR
     if (!pos) continue;
     if (!mandatory && band) counts.set(band, (counts.get(band) || 0) + 1);
     shown.add(identity);
-    if (row.kind !== 'lake') withBubble.add(row.name);
     bubbled.push(row);
     keep(pos);
     const distW = 123;

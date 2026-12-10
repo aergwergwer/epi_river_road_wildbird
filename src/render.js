@@ -146,9 +146,9 @@ export function drawBirdScene(ctx, view, { boundaries, highlight = new Set(), ex
     const polygons = feature.geometry.type === 'Polygon' ? [feature.geometry.coordinates] : feature.geometry.coordinates;
     const listed = highlight.has(feature.id);
     if (!listed) continue; // 체크를 해제한 조사구역은 보라색 구역도 그리지 않는다
-    ctx.fillStyle = listed ? 'rgba(107,87,214,0.50)' : 'rgba(107,87,214,0.18)';
-    ctx.strokeStyle = listed ? '#4b3bb3' : 'rgba(75,59,179,0.55)';
-    ctx.lineWidth = listed ? 3 : 2;
+    ctx.fillStyle = 'rgba(107,87,214,0.50)';
+    ctx.strokeStyle = '#4b3bb3';
+    ctx.lineWidth = 3;
     for (const polygon of polygons) {
       const px = polygon.map(ring => screenRing(view, Float64Array.from(ring.flatMap(p => [p[0], p[1]]))));
       tracePolygon(ctx, px);
