@@ -115,32 +115,37 @@ export function drawWaterRoadScene(ctx, view, data, show = null) {
 export function drawBirdScene(ctx, view, { boundaries, highlight = new Set(), extensions = [], scratch = null }) {
   ctx.lineJoin = 'round';
   if (extensions.length && scratch) {
+    // 조사구역과 비슷한 모양(보라 면 + 진한 보라 테두리)으로 그리되, 면은 조금 옅게 해 '비조사 구간'임을 구분한다.
+    // 면과 테두리를 각각 scratch에 그린 뒤 모든 조사구역을 지워 어떤 조사구역과도 겹치지 않게 한다.
     const sctx = scratch.getContext('2d');
-    sctx.clearRect(0, 0, scratch.width, scratch.height);
-    sctx.lineJoin = 'round';
-    sctx.fillStyle = '#6b57d6';
-    sctx.strokeStyle = '#4b3bb3';
-    sctx.lineWidth = 3;
-    for (const feature of extensions) {
-      if (!intersects(feature.bbox, view)) continue;
-      for (const polygon of feature.polys) {
-        const px = polygon.map(ring => screenRing(view, ring.xy));
-        tracePolygon(sctx, px);
-        sctx.fill('evenodd');
-        polygon.forEach((ring, i) => strokeEdges(sctx, px[i], ring.art)); // 타일 경계로 잘린 가짜 변은 긋지 않는다
+    const eraseSurveys = () => {
+      sctx.globalCompositeOperation = 'destination-out';
+      sctx.fillStyle = '#000';
+      for (const feature of boundaries) {
+        const polygons = feature.geometry.type === 'Polygon' ? [feature.geometry.coordinates] : feature.geometry.coordinates;
+        for (const polygon of polygons) { tracePolygon(sctx, polygon.map(ring => screenRing(view, Float64Array.from(ring.flatMap(p => [p[0], p[1]]))))); sctx.fill('evenodd'); }
       }
-    }
-    sctx.globalCompositeOperation = 'destination-out';
-    sctx.fillStyle = '#000';
-    for (const feature of boundaries) {
-      const polygons = feature.geometry.type === 'Polygon' ? [feature.geometry.coordinates] : feature.geometry.coordinates;
-      for (const polygon of polygons) { tracePolygon(sctx, polygon.map(ring => screenRing(view, Float64Array.from(ring.flatMap(p => [p[0], p[1]]))))); sctx.fill('evenodd'); }
-    }
-    sctx.globalCompositeOperation = 'source-over';
+      sctx.globalCompositeOperation = 'source-over';
+    };
+    const shapes = extensions.filter(feature => intersects(feature.bbox, view))
+      .flatMap(feature => feature.polys.map(polygon => ({ polygon, px: polygon.map(ring => screenRing(view, ring.xy)) })));
+    // 1) 면: 불투명하게 칠한 뒤(타일 경계에서 겹쳐도 진해지지 않게) 반투명으로 얹는다.
+    sctx.clearRect(0, 0, scratch.width, scratch.height);
+    sctx.fillStyle = '#6b57d6';
+    for (const { px } of shapes) { tracePolygon(sctx, px); sctx.fill('evenodd'); }
+    eraseSurveys();
     ctx.save();
-    ctx.globalAlpha = 0.32;
+    ctx.globalAlpha = 0.38; // 조사구역 면(0.50)보다 조금 옅게
     ctx.drawImage(scratch, 0, 0);
     ctx.restore();
+    // 2) 테두리: 조사구역과 같은 색·굵기. 타일 경계로 잘린 가짜 변은 긋지 않는다.
+    sctx.clearRect(0, 0, scratch.width, scratch.height);
+    sctx.lineJoin = 'round';
+    sctx.strokeStyle = '#4b3bb3';
+    sctx.lineWidth = 3;
+    for (const { polygon, px } of shapes) polygon.forEach((ring, i) => strokeEdges(sctx, px[i], ring.art));
+    eraseSurveys();
+    ctx.drawImage(scratch, 0, 0);
   }
   for (const feature of boundaries) {
     const polygons = feature.geometry.type === 'Polygon' ? [feature.geometry.coordinates] : feature.geometry.coordinates;
