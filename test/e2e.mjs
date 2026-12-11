@@ -131,7 +131,7 @@ try {
     await cdp.evaluate(`document.getElementById('run').click()`);
     await until(cdp, `!document.getElementById('results').hidden || document.getElementById('status').className.includes('error')`, '조회');
     const rows = id => `[...document.querySelectorAll('#${id} tbody tr')].map(r=>r.innerText.replace(/\\s+/g,' '))`;
-    const checks = id => `(()=>{const b=[...document.querySelectorAll('#${id} tbody input[type=checkbox]')];return {n:b.length,on:b.filter(x=>x.checked).length,cap:document.querySelector('#${id} .cap').textContent}})()`;
+    const checks = id => `(()=>{const b=[...document.querySelectorAll('#${id} tbody input[type=checkbox]:not(.ext)')];return {n:b.length,on:b.filter(x=>x.checked).length,cap:document.querySelector('#${id} .cap').textContent}})()`;
     const view = await cdp.evaluate(`({status:document.getElementById('status').textContent,statusClass:document.getElementById('status').className,
       water:${rows('waterTable')}, road:${rows('roadTable')}, bird:${rows('birdTable')},
       waterChecks:${checks('waterTable')}, roadChecks:${checks('roadTable')}, birdChecks:${checks('birdTable')},
