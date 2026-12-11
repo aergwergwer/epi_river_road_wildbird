@@ -2,7 +2,7 @@
 import { inKorea } from './geo.js';
 import { makeView } from './view.js';
 import { measureWaters, measureRoads } from './analysis.js';
-import { surveySites, applyCounts, monthText, riverKey, summarizeCounts, shownDistance } from './birds.js';
+import { surveySites, applyCounts, monthText, riverKey, summarizeCounts, shownDistance, defaultExtensions } from './birds.js';
 import { gisEntries, gisInside, pointInGeometry, haversine } from './gis.js';
 import { drawBackground } from './basemap.js';
 import { MAP1, MAP2, RADIUS_FILL, layoutWaterSlide, layoutBirdSlide, drawItems } from './layout.js';
@@ -71,7 +71,7 @@ export async function lookup({ lat, lon, waterRadiusM, birdRadiusM, month, store
       const keys = new Set(riverLinks[site.areaName].map(link => link.key));
       const features = birdRivers.filter(r => keys.has(riverKey(r.code)));
       if (!features.length) continue;
-      site.extension = { rivers: riverLinks[site.areaName].map(link => link.river), features };
+      site.extension = { rivers: riverLinks[site.areaName].map(link => link.river), keys: [...keys], features };
       site.extDistance = extensionDistance(features, lat, lon, sites.filter(other => other !== site));
     }
   }
@@ -161,12 +161,15 @@ export async function renderSlides(data, { pointName, backgrounds, deps = {}, on
       baseImage: encode(base, backgrounds.bird.mode), countsError: data.countsError, allSites: data.sites,
     };
     // chosen: 지도에 올릴 조사구역 Set. 없으면 지도 범위의 전부.
-    // chosenExt: 하천구역 확장을 그릴 조사구역 Set(없으면 확장이 있는 구역 전부).
+    // 확장 기본값: 슬라이드 1(하천·호수 목록)에 나온 하천과 같은 하천인 도래지만 켠다. 두 슬라이드의 거리 기준을 맞추려는 기능이라서다.
+    const defaultExt = defaultExtensions(data.waters, data.sites);
+    out.bird.defaultExtended = defaultExt;
+    // chosenExt: 하천구역 확장을 그릴 조사구역 Set(없으면 위 기본값).
     out.bird.relayout = (chosen = null, chosenGis = null, chosenExt = null) => {
-      const effective = chosenExt || new Set(data.sites.filter(site => site.extension));
+      const effective = chosenExt || defaultExt;
       const picked = chosen ? data.sites.filter(site => chosen.has(site)) : data.sites;
       const pickedGis = chosenGis ? data.gis.filter(group => chosenGis.has(group)) : data.gis;
-      const extendedSites = picked.filter(site => site.extension && (!chosenExt || chosenExt.has(site)));
+      const extendedSites = picked.filter(site => site.extension && effective.has(site));
       const bctx = boundary.getContext('2d');
       bctx.clearRect(0, 0, boundary.width, boundary.height);
       drawBirdScene(bctx, view, { boundaries: data.boundaries, highlight: new Set(picked.map(site => site.id)), extensions: extendedSites.flatMap(site => site.extension.features), scratch });

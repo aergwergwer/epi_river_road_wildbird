@@ -114,6 +114,15 @@ export function applyCounts(sites, countFeatures) {
 }
 
 /**
+ * 하천구역 확장 체크칸의 기본값: 슬라이드 1 하천·호수 목록(waters)에 나온 하천과 같은 하천(국가·지방 구간 통합 키)으로
+ * 확장되는 도래지만 켠다. 그 밖의 확장은 꺼 둔다(사용자가 표에서 켤 수 있음).
+ */
+export function defaultExtensions(waters, sites) {
+  const slide1Rivers = new Set(waters.filter(row => row.kind === 'river').map(row => riverKey(row.key.slice(2))));
+  return new Set(sites.filter(site => site.extension?.keys?.some(key => slide1Rivers.has(key))));
+}
+
+/**
  * 도래지에 보여 줄 거리: 하천구역 확장이 켜져 있으면 조사구역·확장 하천구역 중 가까운 쪽(extDistance), 아니면 조사구역까지.
  * 표 순서·번호와 지도 칸 위치는 조사구역 기준 그대로 두고 거리 숫자만 바꾼다(사용자 결정, 2026-12-10).
  */

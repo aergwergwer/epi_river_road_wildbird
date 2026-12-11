@@ -726,3 +726,16 @@ test('하천 확장 거리: 확장을 켜면 조사구역·하천구역 중 가�
   assert.deepEqual([...data.sites].sort((a, b) => a.distance - b.distance).map(s => s.id), order); // 순서는 조사구역 거리순
   for (const s of data.sites.filter(x => x.extension)) assert.ok(Number.isFinite(s.extDistance), s.name);
 });
+
+test('하천 확장 기본값: 슬라이드 1 목록에 나온 하천과 같은 하천인 도래지만 켜고 나머지는 끈다', async () => {
+  const { defaultExtensions } = await import('../src/birds.js');
+  const boundariesAll = JSON.parse(fs.readFileSync(new URL('../data/nibr-boundaries.json', import.meta.url)));
+  // 진천, 하천 반경 5km: 슬라이드 1에 미호강(백곡천 등)이 나오는지에 따라 미호강 확장만 켜진다
+  const data = await lookupAll({ lat: 36.855, lon: 127.435, waterRadiusM: 5000, birdRadiusM: 20000, month: '', store: riverStore(), birdApi: null,
+    birdContext: { meta: { areas: [], dates: [] }, boundaries: boundariesAll, offline: '시험' }, riverLinks: riverLinkTable });
+  const on = defaultExtensions(data.waters, data.sites);
+  const slide1 = new Set(data.waters.filter(w => w.kind === 'river').map(w => w.name));
+  for (const site of data.sites.filter(s => s.extension)) assert.equal(on.has(site), site.extension.rivers.some(r => slide1.has(r)), site.name);
+  assert.ok(data.sites.some(s => s.extension && !on.has(s)), '슬라이드 1에 없는 하천의 확장은 꺼져 있어야 한다');
+  assert.equal(defaultExtensions([], data.sites).size, 0);
+});

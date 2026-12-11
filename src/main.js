@@ -289,7 +289,7 @@ function buildTables() {
   $('birdOff').hidden = !!b;
   $('birdOff').textContent = b ? '' : `슬라이드 2(철새도래지)는 만들지 않았습니다: ${last.data.birdSkipped} 국립생물자원관 연결이 돌아오면 다시 조회해 주세요.`;
   if (!b) { waterNotice(); return; }
-  let selectedSites = new Set(b.labeled), selectedGis = new Set(b.labeledGis), selectedExt = new Set(b.extendedSites);
+  let selectedSites = new Set(b.labeled), selectedGis = new Set(b.labeledGis), selectedExt = new Set(b.defaultExtended);
   const redrawBird = () => { b.relayout(selectedSites, selectedGis, selectedExt); birdCaption(); showPreviews(); };
   fillTable($('birdTable'), b.sites.map(s => ({
     item: s, name: s.name, kind: '철새도래지', distance: fmtDistance(shownDistance(s, selectedExt)),
